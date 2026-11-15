@@ -1,0 +1,20 @@
+---
+import { SITE } from '../config/site';
+import { DICT, type Lang } from '../i18n';
+import { makeUrl } from '../lib/url';
+
+interface Props { lang: Lang; base: string }
+const { lang, base } = Astro.props;
+const t = DICT[lang];
+const [before, accent, between, emphasis] = t.closing.title;
+---
+<section class="cta" aria-labelledby="t-cta">
+  <div class="wrap cta__in">
+    <h2 class="cta__t" id="t-cta" data-reveal>{before}<span class="baila">{accent}</span>{between}<span class="nw">{emphasis}<span class="etoile" aria-hidden="true"></span></span></h2>
+    <div class="cta__side" data-reveal style="--d:.1s">
+      <p class="lead">{t.closing.lead}</p>
+      <a class="btn btn--papaye" href={makeUrl(base)(t.cta.href)} data-cta="contactez-nous">{t.cta.label}<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+      <p class="cta__direct"><a href={`https://wa.me/${SITE.wa}`} target="_blank" rel="noopener">WhatsApp {SITE.phone}</a></p>
+    </div>
+  </div>
+</section>

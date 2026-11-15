@@ -1,0 +1,103 @@
+{
+  "lang": "id",
+  "title": "Tentang HCM (HAN Creative Marketing) | Growth Partner Sejak 2016",
+  "description": "Sejak 2016, HAN Creative menghadirkan pertumbuhan terukur bagi 500+ brand. Kenali HCM, nilai kami, tim 90+ orang, dan cara kami bekerja.",
+  "canonical": "%%origin%%/tentang",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/tentang"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/tentang"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "Tentang HCM (HAN Creative Marketing) | Growth Partner Sejak 2016",
+    "description": "Sejak 2016, HAN Creative menghadirkan pertumbuhan terukur bagi 500+ brand. Kenali HCM, nilai kami, tim 90+ orang, dan cara kami bekerja.",
+    "url": "%%origin%%/tentang",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-900.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-agence.css?v=%%v%%",
+    "assets/css/p-variantes-agence.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Siapa HCM?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"HCM (HAN Creative Marketing) adalah growth partner untuk brand yang ingin tumbuh terukur di Shopee dan TikTok Shop. Kami berdiri sejak 2016 dan telah membantu lebih dari 500 brand.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apa saja yang bisa dikerjakan HCM?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Dari optimasi marketplace, iklan, KOL, live, sosial media, dan website, sampai foto dan video produk serta desain logo dan kemasan. Semuanya dikerjakan dalam satu tim.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Di mana HCM beroperasi?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Kami melayani brand di seluruh Indonesia secara online. Lihat kontak.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Tentang\",\n   \"item\": \"%%origin%%/tentang\"\n  }\n ]\n}"
+  ],
+  "pageJson": "{\"type\":\"page\",\"territoires\":[\"guyane\",\"guadeloupe\",\"martinique\",\"reunion\",\"occitanie\"],\"expertises\":[]}",
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "agence",
+    "data-variante": "allegee",
+    "data-type-page": "autre",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script>\n<script src=\"assets/js/p-agence.js?v=%%v%%\" defer></script>\n<script src=\"assets/js/p-lanyard.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {
+      "a-propos": "page"
+    },
+    "leaf": "a-propos"
+  }
+}

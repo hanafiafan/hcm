@@ -1,0 +1,15 @@
+node_modules
+dist
+.astro
+.DS_Store
+
+._*
+
+# arsip dan alat lokal (tidak ikut repo)
+_arsip-aset-lama
+_arsip-bitwip
+_hcm-v1
+.impeccable
+.claude
+.vercel
+*.log

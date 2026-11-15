@@ -1,0 +1,61 @@
+---
+import { SITE } from '../config/site';
+import { DICT, type Lang } from '../i18n';
+import { makeUrl } from '../lib/url';
+import type { NavCurrent } from '../lib/pages';
+import HeaderSub from './HeaderSub.astro';
+
+interface Props {
+  lang: Lang;
+  /** Asset/link prefix (see lib/url.ts). */
+  base: string;
+  /** Active nav entries (see NavCurrent). */
+  current?: NavCurrent;
+  /** Landing-page variant: in-page anchors instead of the site navigation. */
+  anchors?: boolean;
+}
+const { lang, base, current = { top: {} }, anchors = false } = Astro.props;
+const t = DICT[lang];
+const u = makeUrl(base);
+const cur = (href: string) => (current.top[href] ? { 'aria-current': current.top[href] } : {});
+const blocks = [
+  { id: 'sous-expertises', kind: 'services', block: t.services },
+  { id: 'sous-realisations', kind: 'work', block: t.work },
+  { id: 'sous-agence', kind: 'about', block: t.about },
+] as const;
+---
+<header class:list={['nav', 'nav--allegee', { 'nav--ancres': anchors }]} data-nav>
+  <div class="nav__bar">
+    <a class="nav__logo" href={u(t.home)} aria-label={t.logoLabel(SITE.name)}>
+      <img src={`${base}assets/img/marque/logo-hcm.png`} alt="" width="640" height="296">
+    </a>
+    <div class="nav__right">
+      {anchors ? (
+        <>
+          <nav class="nav__links" aria-label={t.anchors.navLabel}>
+            {t.anchors.links.map((l) => <a href={l.href} data-ancre>{l.label}</a>)}
+          </nav>
+          <a class="btn btn--papaye btn--sm nav__cta" href={t.anchors.cta.href}>{t.anchors.cta.label}<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1v13M3 9l5 5 5-5" stroke="currentColor" stroke-width="1.6"></path></svg></span></a>
+        </>
+      ) : (
+        <>
+          <nav class="nav__links" aria-label={t.navLabel}>
+            {blocks.map(({ id, kind, block }) => (
+              <div class="nav__item" data-sub>
+                <a href={u(block.href)} {...cur(block.href)}>{block.label}</a>
+                <button class="nav__sub-btn" type="button" aria-expanded="false" aria-controls={id} aria-label={block.submenuLabel}><svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"></path></svg></button>
+                <HeaderSub id={id} kind={kind} block={block} current={current} base={base} />
+              </div>
+            ))}
+            <a href={u(t.news.href)} {...cur(t.news.href)}>{t.news.label}</a>
+          </nav>
+          <a class="btn btn--papaye btn--sm nav__cta" href={u(t.cta.href)} data-cta="contactez-nous">{t.cta.label}<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"></path></svg></span></a>
+        </>
+      )}
+      <button class="nav__burger" type="button" aria-expanded="false" aria-controls="menu" data-burger>
+        <span data-burger-label>{t.burger}</span><span class="nav__burger-ico" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+  <span class="nav__noir" aria-hidden="true"></span>
+</header>

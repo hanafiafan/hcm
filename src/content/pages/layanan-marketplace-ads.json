@@ -1,0 +1,100 @@
+{
+  "lang": "id",
+  "title": "Marketplace & Ads | Layanan HCM",
+  "description": "Mengubah toko marketplace Anda menjadi mesin penjualan berkonversi tinggi, dan memaksimalkan performa iklan di Meta Ads, Google Ads, serta Marketplace Ads.",
+  "canonical": "%%origin%%/layanan-marketplace-ads",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/layanan-marketplace-ads"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/layanan-marketplace-ads"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "Marketplace & Ads | Layanan HCM",
+    "description": "Mengubah toko marketplace Anda menjadi mesin penjualan berkonversi tinggi, dan memaksimalkan performa iklan di Meta Ads, Google Ads, serta Marketplace Ads.",
+    "url": "%%origin%%/layanan-marketplace-ads",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-expertise.css?v=%%v%%",
+    "assets/css/p-layanan-variasi.css?v=%%v%%",
+    "assets/css/p-engagements.css?v=%%v%%",
+    "assets/css/p-variantes-exp.css?v=%%v%%",
+    "assets/css/p-variantes-pages.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apa bedanya Marketplace Optimization dan Ads Optimization?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Marketplace Optimization memperbaiki toko Anda supaya mudah ditemukan dan meyakinkan pembeli. Ads Optimization mendatangkan traffic berbayar ke toko yang sudah siap. Keduanya paling efektif dijalankan bersama.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Marketplace mana saja yang HCM tangani?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Fokus kami Shopee dan TikTok Shop. Kami juga mengoptimalkan toko di Tokopedia dan Amazon.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah biaya iklan sudah termasuk?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Belum. Biaya layanan dan budget iklan dipisahkan, sehingga Anda selalu tahu ke mana budget iklan dipakai.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Layanan\",\n   \"item\": \"%%origin%%/layanan\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 3,\n   \"name\": \"Marketplace & Ads\",\n   \"item\": \"%%origin%%/layanan-marketplace-ads\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "expertise",
+    "data-metier": "conseil",
+    "data-variante": "allegee",
+    "data-type-page": "expertise",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/p-expertise.js?v=%%v%%\" defer></script><script src=\"assets/js/hcm.js?v=%%v%%\" defer></script><script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {
+      "expertises": "true"
+    },
+    "leaf": "expertise-conseil-strategie"
+  }
+}

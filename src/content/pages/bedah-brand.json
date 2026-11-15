@@ -1,0 +1,96 @@
+{
+  "lang": "id",
+  "title": "Bedah Brand Gratis | Audit Toko & Brand di Shopee dan TikTok Shop",
+  "description": "Sesi Bedah Brand gratis dari HCM: audit performa toko, struktur biaya, dan potensi brand, lalu rekomendasi langkah pertumbuhan yang realistis.",
+  "canonical": "%%origin%%/bedah-brand",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/bedah-brand"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/bedah-brand"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "Bedah Brand Gratis | Audit Toko & Brand di Shopee dan TikTok Shop",
+    "description": "Sesi Bedah Brand gratis dari HCM: audit performa toko, struktur biaya, dan potensi brand, lalu rekomendasi langkah pertumbuhan yang realistis.",
+    "url": "%%origin%%/bedah-brand",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-contact.css?v=%%v%%",
+    "assets/css/p-agence.css?v=%%v%%",
+    "assets/css/formulaire.css?v=%%v%%",
+    "assets/css/p-conseil.css?v=%%v%%",
+    "assets/css/p-variantes-prose.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apa itu Bedah Brand?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Sesi audit gratis di mana kami menganalisis performa toko, struktur biaya dan HPP produk, serta kesiapan anggaran marketing Anda.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Benarkah gratis?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Bedah Brand tidak dipungut biaya. Setelah itu Anda bebas memutuskan apakah ingin melanjutkan ke layanan HCM.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apa yang saya dapat setelahnya?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Gambaran kondisi brand dan toko Anda, prioritas yang perlu dibenahi, dan rekomendasi langkah beserta opsi strategi yang realistis.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Bagaimana cara mendaftar?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Hubungi kami lewat WhatsApp, ceritakan brand dan platform yang Anda gunakan, lalu kami jadwalkan sesinya.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Bedah Brand\",\n   \"item\": \"%%origin%%/bedah-brand\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "conseil",
+    "data-landing": "rdv-diag-communication",
+    "data-variante": "allegee",
+    "data-type-page": "landing",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script>\n\n<script src=\"assets/js/p-conseil.js?v=%%v%%\" defer></script>\n<script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script>\n<script>(function(){var f=document.getElementById('fm-wa');if(!f)return;var msg={nama:'Mohon isi nama Anda.',brand:'Mohon isi nama brand atau bisnis Anda.',pesan:'Mohon tulis pesan singkat.'};function err(k,t){var e=document.getElementById('fm-e-'+k);if(e)e.textContent=t||''}f.addEventListener('submit',function(e){e.preventDefault();var d=new FormData(f),ok=true;['nama','brand','pesan'].forEach(function(k){var v=(d.get(k)||'').trim();err(k,v?'':msg[k]);if(!v)ok=false});if(!ok)return;var l=d.getAll('layanan').join(', ');var t='Halo HCM, saya '+d.get('nama').trim()+' dari '+d.get('brand').trim()+'.'+(l?'\\nLayanan diminati: '+l+'.':'')+'\\n\\n'+d.get('pesan').trim();window.open('https://wa.me/'+f.dataset.wa+'?text='+encodeURIComponent(t),'_blank','noopener')})})()</script>",
+  "headerAncres": false,
+  "current": {
+    "top": {}
+  }
+}

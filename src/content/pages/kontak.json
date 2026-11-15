@@ -1,0 +1,100 @@
+{
+  "lang": "id",
+  "title": "Hubungi HCM | Konsultasi Gratis via WhatsApp",
+  "description": "Hubungi HCM lewat WhatsApp atau email. Konsultasi dan Bedah Brand gratis.",
+  "canonical": "%%origin%%/kontak",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/kontak"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/kontak"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "Hubungi HCM | Konsultasi Gratis via WhatsApp",
+    "description": "Hubungi HCM lewat WhatsApp atau email. Konsultasi dan Bedah Brand gratis.",
+    "url": "%%origin%%/kontak",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-900.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-contact.css?v=%%v%%",
+    "assets/css/formulaire.css?v=%%v%%",
+    "assets/css/p-variantes-prose.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Berapa lama balasan dari HCM?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Tim kami membalas secepatnya setelah pesan Anda masuk.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah konsultasi benar-benar gratis?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Sesi Bedah Brand gratis dan tanpa kewajiban melanjutkan ke layanan berbayar.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah HCM melayani brand dari luar kota?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Kami melayani brand di seluruh Indonesia secara online.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Kontak\",\n   \"item\": \"%%origin%%/kontak\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "contact",
+    "data-variante": "allegee",
+    "data-type-page": "contact",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script>\n<script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script>\n<script>(function(){var f=document.getElementById('fm-wa');if(!f)return;var msg={nama:'Mohon isi nama Anda.',brand:'Mohon isi nama brand atau bisnis Anda.',pesan:'Mohon tulis pesan singkat.'};function err(k,t){var e=document.getElementById('fm-e-'+k);if(e)e.textContent=t||''}f.addEventListener('submit',function(e){e.preventDefault();var d=new FormData(f),ok=true;['nama','brand','pesan'].forEach(function(k){var v=(d.get(k)||'').trim();err(k,v?'':msg[k]);if(!v)ok=false});if(!ok)return;var l=d.getAll('layanan').join(', ');var t='Halo HCM, saya '+d.get('nama').trim()+' dari '+d.get('brand').trim()+'.'+(l?'\\nLayanan diminati: '+l+'.':'')+'\\n\\n'+d.get('pesan').trim();window.open('https://wa.me/'+f.dataset.wa+'?text='+encodeURIComponent(t),'_blank','noopener')})})()</script>",
+  "headerAncres": false,
+  "current": {
+    "top": {}
+  }
+}

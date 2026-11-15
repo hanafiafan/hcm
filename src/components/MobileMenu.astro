@@ -1,0 +1,85 @@
+---
+import { SITE } from '../config/site';
+import { DICT, type Lang } from '../i18n';
+import { makeUrl } from '../lib/url';
+import type { NavCurrent } from '../lib/pages';
+
+interface Props {
+  lang: Lang;
+  base: string;
+  current?: NavCurrent;
+  anchors?: boolean;
+}
+const { lang, base, current = { top: {} }, anchors = false } = Astro.props;
+const t = DICT[lang];
+const u = makeUrl(base);
+const cur = (href: string) => (current.top[href] ? { 'aria-current': current.top[href] } : {});
+const leaf = (href: string) => (current.leaf === href ? { 'aria-current': 'page' } : {});
+const arrowDown = '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1v13M3 9l5 5 5-5" stroke="currentColor" stroke-width="1.6"></path></svg>';
+const arrowRight = '<svg viewBox="0 0 16 16" fill="none"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"></path></svg>';
+---
+<div class="menu" id="menu" data-menu tabindex="-1" aria-label={t.menuAria}>
+  {anchors ? (
+    <>
+      <ul class="menu__links">
+        {t.anchors.links.map((l) => <li><a href={l.href} data-ancre>{l.label}</a></li>)}
+      </ul>
+      <div class="menu__foot">
+        <div class="menu__appel">
+          <a class="btn btn--papaye btn--sm menu__cta" href={t.anchors.cta.href}>{t.anchors.cta.label}<span class="btn__arrow" aria-hidden="true" set:html={arrowDown} /></a>
+        </div>
+      </div>
+    </>
+  ) : (
+    <>
+      <ul class="menu__links">
+        <li>
+          <div class="menu__row">
+            <a href={u(t.services.href)} {...cur(t.services.href)}>{t.services.label}</a>
+            <button class="menu__plus" type="button" aria-expanded="false" aria-controls="menu-expertises" aria-label={t.services.submenuLabel} data-menu-sub></button>
+          </div>
+          <ul class="menu__sub" id="menu-expertises" hidden>
+            {t.services.items.map((i) => (
+              <li><a href={u(i.href)} {...leaf(i.href)}>{i.shape && <span class={`forme forme--${i.shape.shape} forme--${i.shape.color}`} aria-hidden="true"></span>}{i.label}</a></li>
+            ))}
+          </ul>
+        </li>
+        <li>
+          <div class="menu__row">
+            <a href={u(t.work.href)} {...cur(t.work.href)}>{t.work.label}</a>
+            <button class="menu__plus" type="button" aria-expanded="false" aria-controls="menu-realisations" aria-label={t.work.submenuLabel} data-menu-sub></button>
+          </div>
+          <div class="menu__sub" id="menu-realisations" hidden>
+            <p class="menu__k label rea-par-sect" id="menu-realisations-s">{t.work.sectorsLabel}</p>
+            <ul class="rea-par-sect" aria-labelledby="menu-realisations-s">
+              {t.work.items.map((i) => <li><a href={u(i.href)}>{i.label}</a></li>)}
+            </ul>
+          </div>
+        </li>
+        <li>
+          <div class="menu__row">
+            <a href={u(t.about.href)} {...cur(t.about.href)}>{t.about.label}</a>
+            <button class="menu__plus" type="button" aria-expanded="false" aria-controls="menu-agence" aria-label={t.about.submenuLabel} data-menu-sub></button>
+          </div>
+          <div class="menu__sub" id="menu-agence" hidden>
+            <ul class="menu__duo">
+              {t.about.items.map((i) => <li class="menu__plein"><a href={u(i.href)} {...leaf(i.href)}>{i.label}</a></li>)}
+            </ul>
+          </div>
+        </li>
+        <li><a href={u(t.news.href)} {...cur(t.news.href)}>{t.news.label}</a></li>
+      </ul>
+      <div class="menu__foot">
+        <div class="menu__appel">
+          <p class="menu__contact"><span class="menu__tel-k label">{t.menuPhoneLabel}</span><a href={`https://wa.me/${SITE.wa}`}>{SITE.phone}</a></p>
+          <a class="btn btn--papaye btn--sm menu__cta" href={u(t.cta.href)} data-cta="contactez-nous">{t.cta.label}<span class="btn__arrow" aria-hidden="true" set:html={arrowRight} /></a>
+        </div>
+        <div class="clocks" role="group" aria-label={t.clocksLabel}>
+          {t.clocks.map((c) => (
+            <a class="clock" href={u(c.href)} aria-label={c.label}><span class="clock__code">{c.code}</span><span class="clock__time c-time" data-tz={c.tz}>--:--</span></a>
+          ))}
+        </div>
+      </div>
+    </>
+  )}
+</div>

@@ -1,0 +1,41 @@
+---
+import { SITE } from '../config/site';
+import type { PageMeta } from '../lib/pages';
+
+interface Props { meta: PageMeta }
+const { meta } = Astro.props;
+const { og } = meta;
+// Utility pages (404, thank-you) list the social tags first and the SEO tags after them.
+const utility = meta.metaOrder === 'utility';
+---
+<title>{meta.title}</title>
+{!utility && <meta name="description" content={meta.description} />}
+{!utility && meta.canonical && <link rel="canonical" href={meta.canonical} />}
+{!utility && meta.alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+{!utility && meta.robots && <meta name="robots" content={meta.robots} />}
+{!utility && <><meta name="theme-color" content={SITE.themeColor} /><meta name="color-scheme" content="dark light" /></>}
+{og.type && <meta property="og:type" content={og.type} />}
+{og.locale && <meta property="og:locale" content={og.locale} />}
+{og.title && <meta property="og:title" content={og.title} />}
+{og.description && <meta property="og:description" content={og.description} />}
+{og.url && <meta property="og:url" content={og.url} />}
+<meta property="og:site_name" content={SITE.name} />
+<meta property="og:image" content={og.image} />
+<meta property="og:image:width" content={og.imageWidth} />
+<meta property="og:image:height" content={og.imageHeight} />
+<meta property="og:image:type" content={og.imageType} />
+<meta property="og:image:alt" content={og.imageAlt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content={meta.twitterImage} />
+{meta.article && (
+  <>
+    <meta property="article:published_time" content={meta.article.published} />
+    <meta property="article:modified_time" content={meta.article.modified} />
+    <meta property="article:section" content={meta.article.section} />
+  </>
+)}
+{utility && <meta name="description" content={meta.description} />}
+{utility && meta.robots && <meta name="robots" content={meta.robots} />}
+{utility && meta.canonical && <link rel="canonical" href={meta.canonical} />}
+{utility && meta.alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+{utility && <><meta name="theme-color" content={SITE.themeColor} /><meta name="color-scheme" content="dark light" /></>}

@@ -1,0 +1,16 @@
+{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "@id": "%%origin%%/#organisation",
+  "name": "%%fullName%%",
+  "alternateName": "%%brand%%",
+  "url": "%%origin%%/",
+  "logo": "%%origin%%/icon-512.png",
+  "description": "HCM (HAN Creative Marketing) adalah growth partner brand Anda: agensi digital marketing untuk marketplace Shopee dan TikTok Shop. Sejak 2016, 500+ brand, tim 90+ orang.",
+  "foundingDate": "2016",
+  "telephone": "%%phoneIntl%%",
+  "email": "%%email%%",
+  "areaServed": "ID",
+  "knowsAbout": ["Marketplace Optimization", "Ads Optimization", "KOL Service", "Web Development", "Live Marketplace", "Social Media Management", "Foto dan video produk", "Desain logo dan kemasan"],
+  "sameAs": ["https://www.instagram.com/hancreative.marketing/", "https://www.tiktok.com/@hancreative.marketing"]
+}

@@ -1,0 +1,33 @@
+---
+import type { NavBlock, NavLink } from '../i18n/types';
+import { makeUrl } from '../lib/url';
+import type { NavCurrent } from '../lib/pages';
+
+interface Props {
+  id: string;
+  kind: 'services' | 'work' | 'about';
+  block: NavBlock & { sectorsLabel?: string };
+  current: NavCurrent;
+  base: string;
+}
+const { id, kind, block, current, base } = Astro.props;
+const u = makeUrl(base);
+const cur = (href: string) => (current.leaf === href ? { 'aria-current': 'page' } : {});
+const listClass = { services: 'sub__list', work: 'sub__list sub__list--court', about: 'sub__list sub__list--duo' }[kind];
+const mainClass = kind === 'work' ? 'sub__main rea-par-sect' : 'sub__main';
+const itemClass = (_: NavLink) => (kind === 'about' ? 'sub__plein' : undefined);
+---
+<div class="sub" id={id}>
+  <div class="sub__aside">
+    <p class="sub__lead">{block.lead[0]}<span class="nw">{block.lead[1]}<span class="etoile" aria-hidden="true"></span></span></p>
+    <a class="lnk sub__all" href={u(block.href)}>{block.all}<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"></path></svg></a>
+  </div>
+  <div class={mainClass}>
+    {kind === 'work' && <p class="sub__k label" id={`${id}-s`}>{block.sectorsLabel}</p>}
+    <ul class={listClass} aria-labelledby={kind === 'work' ? `${id}-s` : undefined}>
+      {block.items.map((item) => (
+        <li class={itemClass(item)}><a href={u(item.href)} {...cur(item.href)}><span class="sub__txt"><span class="sub__t">{item.shape && <span class={`forme forme--${item.shape.shape} forme--${item.shape.color}`} aria-hidden="true"></span>}{item.label}</span>{item.sub && <span class="sub__s">{item.sub}</span>}</span><svg class="sub__go" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"></path></svg></a></li>
+      ))}
+    </ul>
+  </div>
+</div>

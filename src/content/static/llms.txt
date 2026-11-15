@@ -1,0 +1,25 @@
+# %%fullName%% (%%brand%%)
+
+> Agensi digital marketing, growth partner untuk brand di Shopee dan TikTok Shop. Berdiri sejak 2016, 500+ brand, tim 90+ orang. Tagline: #YourGrowthPartner.
+
+Kontak: %%email%%, WhatsApp %%phone%%.
+
+## Layanan
+
+- [Marketplace & Ads](%%origin%%/layanan-marketplace-ads): Marketplace Optimization, Ads Optimization, riset keyword & kompetitor, CRM management.
+- [Creative Visual](%%origin%%/layanan-creative-visual): foto produk, video produk, desain logo dan kemasan.
+- [Website](%%origin%%/layanan-website): web development, landing page, company profile, optimasi.
+- [Konten](%%origin%%/layanan-konten): social media management, content creation, konten AI.
+- [KOL & Live](%%origin%%/layanan-kol-live): KOL service, database affiliator, live marketplace.
+
+## Halaman
+
+- [Portofolio](%%origin%%/portofolio)
+- [Cara kerja](%%origin%%/cara-kerja)
+- [Bedah Brand gratis](%%origin%%/bedah-brand)
+- [Tentang](%%origin%%/tentang)
+- [Komitmen](%%origin%%/komitmen)
+- [Alat](%%origin%%/alat)
+- [Glosarium](%%origin%%/glosarium)
+- [Berita](%%origin%%/berita)
+- [Kontak](%%origin%%/kontak)

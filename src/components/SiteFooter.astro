@@ -1,0 +1,74 @@
+---
+import { SITE } from '../config/site';
+import { DICT, type Lang } from '../i18n';
+import { fill } from '../lib/tokens';
+import { makeUrl } from '../lib/url';
+import sepHtml from '../content/partials/footer-sep.html?raw';
+
+interface Props {
+  lang: Lang;
+  base: string;
+}
+const { lang, base } = Astro.props;
+const t = DICT[lang];
+const u = makeUrl(base);
+const f = t.footer;
+const arrow = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"/></svg>';
+const [servicesCol, aboutCol] = f.columns;
+---
+<footer class="pied">
+  <div class="wrap">
+  <Fragment set:html={fill(sepHtml)} />
+    <div class="groupe__intro">
+      <p class="groupe__k"><span class="label">{f.group.label}</span><img class="groupe__mere" src={`${base}assets/img/marque/site-logo-blanc.svg`} alt={f.group.parentAlt} width="216" height="72" loading="lazy" decoding="async"></p>
+    </div>
+    <ul class="groupe" aria-label={f.group.listLabel}>
+      {f.group.items.map((g) => (
+        <li><a href={g.href ? (g.external ? g.href : u(g.href)) : undefined} target={g.external ? '_blank' : undefined} rel={g.external ? 'noopener' : undefined} data-verbe={g.verb}><span class="groupe__tete"><img src={`${base}${g.logo.src}`} alt={g.logo.alt} width={g.logo.width} height={g.logo.height} loading="lazy" decoding="async"><span class="groupe__act label">{g.act}</span></span><p>{g.text}</p>{g.link && <span class="lnk">{g.link}<Fragment set:html={arrow} />{g.external && <span class="sr-only">{f.newTab}</span>}</span>}</a></li>
+      ))}
+    </ul>
+
+    <nav class="pied__cols" aria-label={f.colsLabel}>
+      <div class="pied__col">
+        <p class="label">{servicesCol.label}</p>
+        {servicesCol.links.map((l) => <a href={u(l.href)}>{l.shape && <span class={`forme forme--${l.shape.shape} forme--${l.shape.color}`} aria-hidden="true"></span>}{l.label}</a>)}
+      </div>
+      <div class="pied__col">
+        <p class="label">{aboutCol.label}</p>
+        {aboutCol.links.map((l) => <a href={u(l.href)}>{l.label}</a>)}
+      </div>
+      <div class="pied__col">
+        <p class="label">{f.studioLabel}</p>
+        <span>Online, seluruh Indonesia</span>
+        <span class="c-time" data-tz={t.clocks[0].tz}>--:--</span>
+      </div>
+      <div class="pied__col">
+        <p class="label">{f.contactLabel}</p>
+        <a href={`https://wa.me/${SITE.wa}`} target="_blank" rel="noopener">WhatsApp {SITE.phone}<span class="sr-only">{f.newTab}</span></a>
+        <a href={u(t.cta.href)} data-cta="contactez-nous">{t.cta.label}</a>
+        <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+        <a href={SITE.social.instagram} target="_blank" rel="noopener">Instagram<span class="sr-only">{f.newTab}</span></a>
+        <a href={SITE.social.tiktok} target="_blank" rel="noopener">TikTok<span class="sr-only">{f.newTab}</span></a>
+      </div>
+    </nav>
+
+    <div class="pied__logo">
+      <div class="pied__compose" data-logo-compose role="img" aria-label="HAN Creative Marketing">
+        <img class="pc-full" src={`${base}assets/img/marque/logo-hcm-full.png`} alt="" width="1588" height="731" loading="lazy" decoding="async">
+        <img class="pl" style="--l:0.567%;--t:4.514%;--w:36.272%;--dx:-380px;--dy:90px;--dr:-24deg;--ds:0.15;--d:0" src={`${base}assets/img/marque/logo-h.png`} alt="" width="576" height="569" loading="lazy" decoding="async">
+        <img class="pl" style="--l:32.116%;--t:-0.137%;--w:36.965%;--dx:0px;--dy:-330px;--dr:14deg;--ds:0.5;--d:0.14" src={`${base}assets/img/marque/logo-a.png`} alt="" width="587" height="580" loading="lazy" decoding="async">
+        <img class="pl" style="--l:65.302%;--t:4.514%;--w:34.572%;--dx:380px;--dy:60px;--dr:22deg;--ds:0.15;--d:0.28" src={`${base}assets/img/marque/logo-n.png`} alt="" width="549" height="574" loading="lazy" decoding="async">
+        <img class="pl" style="--l:20.403%;--t:77.018%;--w:28.463%;--dx:-420px;--dy:160px;--dr:-6deg;--ds:0;--d:0.42" src={`${base}assets/img/marque/logo-creative.png`} alt="" width="452" height="145" loading="lazy" decoding="async">
+        <img class="pl" style="--l:48.048%;--t:79.617%;--w:34.320%;--dx:420px;--dy:130px;--dr:5deg;--ds:0;--d:0.54" src={`${base}assets/img/marque/logo-marketing.png`} alt="" width="545" height="120" loading="lazy" decoding="async">
+      </div>
+    </div>
+
+    <div class="pied__bas">
+      <p data-curseur={f.cursor}>© {SITE.copyrightYear} {SITE.fullName}.</p>
+      <p class="pied__legal">
+        {f.legal.map((l) => <a href={u(l.href)}>{l.label}</a>)}
+        <button type="button" class="pied__cookies" data-cookies>{f.cookies}</button>
+      </p>
+    </div>
+  </div>
+</footer>

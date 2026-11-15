@@ -1,0 +1,88 @@
+---
+import { SITE } from '../config/site';
+import { DICT } from '../i18n';
+import { fill } from '../lib/tokens';
+import type { PageMeta } from '../lib/pages';
+import SeoMeta from '../components/SeoMeta.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import MobileMenu from '../components/MobileMenu.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import orgJson from '../content/partials/organization.json?raw';
+
+interface Props {
+  meta: PageMeta;
+  /** Page-specific <main> markup. */
+  main: string;
+}
+const { meta, main } = Astro.props;
+const { lang } = meta;
+const t = DICT[lang];
+const v = SITE.assetVersion;
+const base = meta.base ?? t.base;
+const asset = (path: string) => `${base}assets/${path}?v=${v}`;
+
+const organization = JSON.stringify(JSON.parse(fill(orgJson)), null, 1);
+
+const consentDefault = "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});";
+const seedScript = "window.epureHasard=(function(){var g,k='epure-graine',n=function(){return String(Math.floor(Math.random()*4294967296))};try{g=sessionStorage.getItem(k);if(!g){g=n();sessionStorage.setItem(k,g)}}catch(e){g=g||n()}function h(s){for(var x=2166136261,i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0}function melanger(l,nom){var a=Array.prototype.slice.call(l),t=h(g+':'+(nom||''));function r(){t=t+1831565813|0;var z=Math.imul(t^t>>>15,1|t);z=z+Math.imul(z^z>>>7,61|z)^z;return((z^z>>>14)>>>0)/4294967296}for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),v=a[i];a[i]=a[j];a[j]=v}return a}return{graine:g,melanger:melanger}})()";
+const rootAttrsScript = `(function(d,a){for(var k in a)d.setAttribute(k,a[k])})(document.documentElement,${JSON.stringify(meta.gdifilm)})`;
+const dataLayerScript = "(window.dataLayer=window.dataLayer||[]).push({type_page:document.body.dataset.typePage||'autre',landing:document.body.dataset.landing||'',outil:document.body.dataset.outil||'',langue:'id'})";
+const fontFaces = [
+  ['Cabinet Grotesk', 'CabinetGrotesk-300', 300, 'swap'],
+  ['Cabinet Grotesk', 'CabinetGrotesk-400', 400, 'swap'],
+  ['Cabinet Grotesk', 'CabinetGrotesk-500', 500, 'swap'],
+  ['Cabinet Grotesk', 'CabinetGrotesk-700', 700, 'swap'],
+  ['Cabinet Grotesk', 'CabinetGrotesk-800', 800, 'swap'],
+  ['Cabinet Grotesk', 'CabinetGrotesk-900', 900, 'block'],
+  ['Clash Display', 'ClashDisplay-600', 600, 'swap'],
+]
+  .map(([family, file, weight, display]) => `@font-face{font-family:"${family}";src:url("${base}assets/fonts/${file}.woff2") format("woff2");font-weight:${weight};font-style:normal;font-display:${display}}`)
+  .concat(`@font-face{font-family:"Baila";src:url("${base}assets/fonts/Baila-Regular.woff2") format("woff2"),url("${base}assets/fonts/Baila-Regular.otf") format("opentype");font-weight:400;font-style:normal;font-display:swap}`)
+  .join('');
+---
+<!DOCTYPE html>
+<html lang={lang}>
+<head>
+<script is:inline set:html={consentDefault} />
+<script is:inline src={asset('js/mesure.js')} defer></script>
+<script is:inline src={asset('js/consentement.js')} defer></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<SeoMeta meta={meta} />
+{meta.headBeforeIcon.map((tag) => <Fragment set:html={fill(tag)} />)}
+<link rel="icon" type={meta.iconType} href={meta.icon}>
+{meta.preload.map((hint) => <link rel="preload" {...hint}>)}
+<style is:inline set:html={fontFaces} />
+{meta.stylesheets.map((href) => <link rel="stylesheet" href={href}>)}
+<script is:inline>document.documentElement.classList.add('js')</script>
+<script is:inline type="application/ld+json" set:html={organization} />
+{meta.jsonld.map((ld) => <script is:inline type="application/ld+json" set:html={ld} />)}
+{meta.pageJson && <script is:inline type="application/json" id="bitwip-page" set:html={meta.pageJson} />}
+<link rel="icon" href={`${base}favicon.ico`} sizes="32x32">
+<link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`}>
+<link rel="manifest" href={`${base}site.webmanifest`}>
+<link rel="alternate" type="application/rss+xml" title={meta.rss.title} href={meta.rss.href}>
+<meta name="generator" content={Astro.generator}>
+<script is:inline set:html={seedScript} />
+{meta.headTail.map((tag) => <Fragment set:html={fill(tag)} />)}
+<script is:inline set:html={rootAttrsScript} />
+</head>
+<body {...meta.body}>
+<script is:inline set:html={dataLayerScript} />
+<a class="skip" href="#contenu">{t.skip}</a>
+
+<SiteHeader lang={lang} base={base} current={meta.current} anchors={meta.headerAncres} />
+
+<MobileMenu lang={lang} base={base} current={meta.current} anchors={meta.headerAncres} />
+{meta.beforeMain && <Fragment set:html={fill(meta.beforeMain)} />}
+<Fragment set:html={main} />
+
+<div class="pied-revele" data-pied-revele><div class="pied-revele__in">
+<ClosingCta lang={lang} base={base} />
+<SiteFooter lang={lang} base={base} />
+</div></div>
+<Fragment set:html={fill(meta.bodyScripts)} />
+</body>
+</html>

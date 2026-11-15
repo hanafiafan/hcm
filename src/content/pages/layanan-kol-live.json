@@ -1,0 +1,100 @@
+{
+  "lang": "id",
+  "title": "KOL & Live | Layanan HCM",
+  "description": "Naikkan kredibilitas brand lewat KOL dan affiliate, lalu dorong penjualan real-time lewat live streaming di TikTok Live, Shopee Live, dan Instagram.",
+  "canonical": "%%origin%%/layanan-kol-live",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/layanan-kol-live"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/layanan-kol-live"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "KOL & Live | Layanan HCM",
+    "description": "Naikkan kredibilitas brand lewat KOL dan affiliate, lalu dorong penjualan real-time lewat live streaming di TikTok Live, Shopee Live, dan Instagram.",
+    "url": "%%origin%%/layanan-kol-live",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-expertise.css?v=%%v%%",
+    "assets/css/p-layanan-variasi.css?v=%%v%%",
+    "assets/css/p-engagements.css?v=%%v%%",
+    "assets/css/p-variantes-exp.css?v=%%v%%",
+    "assets/css/p-variantes-pages.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Bagaimana KOL dipilih?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Kami mencocokkan karakter audiens kreator dengan target brand Anda, lalu memberi brief khusus sebelum eksekusi.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Berapa lama sesi live per hari?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Sesi live umumnya 3 jam per hari, dan sesi tambahan bisa dijadwalkan sesuai kebutuhan.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah laporan hasil live diberikan?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Reporting mingguan dan bulanan disertakan.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Layanan\",\n   \"item\": \"%%origin%%/layanan\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 3,\n   \"name\": \"KOL & Live\",\n   \"item\": \"%%origin%%/layanan-kol-live\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "expertise",
+    "data-metier": "activation",
+    "data-variante": "allegee",
+    "data-type-page": "expertise",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/p-expertise.js?v=%%v%%\" defer></script><script src=\"assets/js/hcm.js?v=%%v%%\" defer></script><script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {
+      "expertises": "true"
+    },
+    "leaf": "expertise-activation-campagnes"
+  }
+}

@@ -1,0 +1,1 @@
+.va .vl-haut__cadre{min-height:0;padding-bottom:40px}html:root .va .va-feuille{background:var(--papier)}.va .vl-haut + [data-jonction="feuille"]{padding-top:clamp(48px,4.4vw,64px)}.va .ag-valeurs .row__t{grid-column:1 / span 7}@media (max-width:760px){.va .ag-valeurs .row__t{grid-column:1}}html:root .va .ag-chiffre__d{font-size:var(--t-body);line-height:1.35}

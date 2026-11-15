@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { loadPages } from '../lib/pages';
+
+export function getStaticPaths() {
+  return loadPages()
+    .map((page) => ({
+    params: { slug: page.slug || undefined },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+---
+<BaseLayout meta={page.meta} main={page.main} />

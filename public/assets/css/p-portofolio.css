@@ -1,0 +1,16 @@
+/* Filter portofolio: dropdown seperti halaman Work referensi, plus tombol Mosaik/Grid */
+.rea-dd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;margin-bottom:clamp(28px,3.2vw,48px);padding-bottom:22px;border-bottom:1px solid var(--line)}
+.rea-dd-g{display:flex;flex-wrap:wrap;gap:10px}
+.dd{position:relative}
+.dd__btn{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 18px;border:1px solid var(--line-2);border-radius:var(--pill);background:transparent;color:var(--txt);font:inherit;font-size:.9375rem;cursor:pointer;transition:border-color .2s,background .2s,color .2s}
+.dd__btn:hover{border-color:var(--txt)}
+.dd__btn[data-set]{background:var(--txt);border-color:var(--txt);color:var(--ink)}
+.dd__btn svg{flex:none;width:10px;height:6px;transition:transform .2s}
+.dd__btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.dd__list{position:absolute;z-index:30;top:calc(100% + 8px);left:0;min-width:260px;margin:0;padding:8px;list-style:none;background:var(--ink-2);border:1px solid var(--line-2);border-radius:20px;box-shadow:0 24px 48px rgba(0,0,0,.45)}
+.dd__list[hidden]{display:none}
+.dd__list button{display:flex;justify-content:space-between;gap:16px;width:100%;padding:11px 14px;border:0;border-radius:12px;background:transparent;color:var(--txt-2);font:inherit;font-size:.9375rem;text-align:left;cursor:pointer}
+.dd__list button:hover,.dd__list button[aria-selected="true"]{background:rgba(255,255,255,.08);color:var(--txt)}
+.dd__n{opacity:.5}
+.rea-kosong{margin:0;padding:48px 0;color:var(--txt-2);text-align:center}
+@media (max-width:640px){.rea-dd-bar{flex-direction:column;align-items:stretch}.dd__list{min-width:min(280px,calc(100vw - 2 * var(--m)))}}
