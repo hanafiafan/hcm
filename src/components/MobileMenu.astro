@@ -1,8 +1,7 @@
 ---
-import { SITE } from '../config/site';
-import { DICT, type Lang } from '../i18n';
+import { type Lang } from '../i18n';
 import { makeUrl } from '../lib/url';
-import type { NavCurrent } from '../lib/pages';
+import { loadCmsRuntime, type NavCurrent } from '../lib/pages';
 
 interface Props {
   lang: Lang;
@@ -11,7 +10,7 @@ interface Props {
   anchors?: boolean;
 }
 const { lang, base, current = { top: {} }, anchors = false } = Astro.props;
-const t = DICT[lang];
+const { site, dict: t } = await loadCmsRuntime(lang);
 const u = makeUrl(base);
 const cur = (href: string) => (current.top[href] ? { 'aria-current': current.top[href] } : {});
 const leaf = (href: string) => (current.leaf === href ? { 'aria-current': 'page' } : {});
@@ -71,7 +70,7 @@ const arrowRight = '<svg viewBox="0 0 16 16" fill="none"><path d="M1 8h13M9 3l5 
       </ul>
       <div class="menu__foot">
         <div class="menu__appel">
-          <p class="menu__contact"><span class="menu__tel-k label">{t.menuPhoneLabel}</span><a href={`https://wa.me/${SITE.wa}`}>{SITE.phone}</a></p>
+          <p class="menu__contact"><span class="menu__tel-k label">{t.menuPhoneLabel}</span><a href={`https://wa.me/${site.wa}`}>{site.phone}</a></p>
           <a class="btn btn--papaye btn--sm menu__cta" href={u(t.cta.href)} data-cta="contactez-nous">{t.cta.label}<span class="btn__arrow" aria-hidden="true" set:html={arrowRight} /></a>
         </div>
         <div class="clocks" role="group" aria-label={t.clocksLabel}>

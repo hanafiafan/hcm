@@ -1,0 +1,322 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { queryAnalyticsReport } from '../lib/analytics';
+import { canEditPages, canManageUsers, getSessionUser } from '../lib/auth';
+import { dbAll, dbGet, getDialect } from '../lib/db';
+import { listMediaAssets } from '../lib/media';
+import { getPluginsConfig } from '../lib/plugins';
+import { extractFaqs, extractTestimonials } from '../lib/structured';
+import { getSiteConfig } from '../lib/tokens';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const pages = await dbAll<{ slug: string; title: string; category: string; status: string; updated_at: string; updated_by: string; html_content: string }>(
+  'SELECT slug, title, category, status, updated_at, updated_by, html_content FROM pages ORDER BY updated_at DESC',
+);
+const usersList = await dbAll<{ id: string }>('SELECT id FROM users');
+const logs = await dbAll<{ actor: string; action: string; target: string; detail: string; created_at: string }>(
+  'SELECT actor, action, target, detail, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 8',
+);
+const webhookRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['webhook']);
+const webhook = webhookRow
+  ? (JSON.parse(webhookRow.value_json) as { buildWebhookUrl?: string })
+  : {};
+
+const site = await getSiteConfig();
+const plugins = await getPluginsConfig();
+const analyticsReport = await queryAnalyticsReport(7);
+const maxDashViews = Math.max(1, ...analyticsReport.dailySeries.map((d) => d.pageviews));
+const activePixels = [
+  plugins.tracking.ga4Id ? 'GA4' : '',
+  plugins.tracking.metaPixelId ? 'Meta Pixel' : '',
+  plugins.tracking.tiktokPixelId ? 'TikTok Pixel' : '',
+  plugins.tracking.clarityId ? 'Clarity' : '',
+  plugins.tracking.googleAdsId ? 'Google Ads' : '',
+  (site as { gtmId?: string }).gtmId ? 'GTM' : '',
+].filter(Boolean);
+const mediaItems = listMediaAssets();
+const articles = pages.filter((p) => p.slug.startsWith('berita-'));
+const caseStudies = pages.filter((p) => p.slug.startsWith('kasus-'));
+const publishedCount = pages.filter((p) => p.status === 'published').length;
+const draftCount = pages.length - publishedCount;
+const dialect = getDialect();
+const isAdmin = canManageUsers(user);
+const isEditor = canEditPages(user);
+
+const homePage = pages.find((p) => p.slug === 'index');
+const testimonialsCount = homePage ? extractTestimonials(homePage.html_content).length : 0;
+const homeFaqsCount = homePage ? extractFaqs(homePage.html_content).length : 0;
+
+const actionLabels: Record<string, string> = {
+  login: 'Masuk ke Admin',
+  logout: 'Keluar dari sesi',
+  update_page: 'Memperbarui halaman',
+  create_page: 'Membuat halaman baru',
+  delete_page: 'Menghapus halaman',
+  create_article: 'Menerbitkan / membuat artikel',
+  update_article: 'Memperbarui artikel',
+  delete_article: 'Menghapus artikel',
+  restore_revision: 'Memulihkan revisi',
+  update_settings: 'Memperbarui pengaturan',
+  update_faqs: 'Memperbarui FAQ',
+  update_testimonials: 'Memperbarui testimoni',
+  upload_media: 'Mengunggah gambar',
+  delete_media: 'Menghapus gambar',
+  create_user: 'Menambah akun pengguna',
+  update_user: 'Mengubah akun/role',
+  delete_user: 'Menghapus akun',
+  create_api_key: 'Membuat API Key',
+  trigger_publish: 'Publish Web',
+};
+---
+<AdminLayout title="Beranda Admin" activeNav="dashboard" user={user}>
+  <a slot="actions" href="/articles/new" class="btn btn--primary">+ Tambah Artikel Baru</a>
+  {isEditor && <a slot="actions" href="/checklist" class="btn">Checklist Data Contoh</a>}
+
+  <!-- WELCOME PANEL -->
+  <section class="wp-welcome" aria-label="Selamat Datang">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h2 style="margin:0 0 4px;font-size:19px;">Selamat datang di Panel Admin {site.fullName}</h2>
+        <p class="muted" style="margin:0;">Pilih apa yang ingin Anda ubah hari ini untuk website <strong>{site.domain}</strong>.</p>
+      </div>
+      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm">Lihat Website Asli ↗</a>
+    </div>
+
+    <div class="wp-welcome__cols">
+      <div class="wp-welcome__col">
+        <h3>Kelola Isi Utama</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          {isEditor && <a href="/home-hero" class="btn btn--primary btn--sm">Edit Hero &amp; Angka Beranda</a>}
+          <a href="/articles/new" class="btn btn--sm">+ Tulis Artikel</a>
+        </div>
+        <div class="muted">Atau ubah halaman lain di <a href="/pages">Semua Halaman</a> dan <a href="/services">Layanan HCM</a>.</div>
+      </div>
+
+      <div class="wp-welcome__col">
+        <h3>Elemen Khusus Website HCM</h3>
+        <ul class="wp-welcome__list">
+          {isEditor && <li><a href="/portfolio">Portofolio &amp; Angka Before/After ({caseStudies.length} kasus)</a></li>}
+          {isEditor && <li><a href="/structured">Testimoni ({testimonialsCount}), FAQ ({homeFaqsCount}), Tim &amp; Logo Mitra</a></li>}
+          {isEditor && <li><a href="/navigation">Ubah Menu Atas, CTA &amp; Footer</a></li>}
+          <li><a href="/media">Upload &amp; Ganti Foto / Video</a></li>
+        </ul>
+      </div>
+
+      <div class="wp-welcome__col">
+        <h3>Persiapan Tayang &amp; Akun</h3>
+        <ul class="wp-welcome__list">
+          {isEditor && <li><a href="/checklist">Cek Daftar Data Contoh (Dummy) yang Belum Diganti</a></li>}
+          {isAdmin && <li><a href="/users">Buat Akun Baru &amp; Atur Hak Akses ({usersList.length} akun)</a></li>}
+          {isAdmin && <li><a href="/settings">Ubah Nomor WhatsApp, Email, GTM &amp; Brand</a></li>}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2-COLUMN DASHBOARD WIDGETS -->
+  <div class="wp-dash-grid">
+    <!-- LEFT COLUMN -->
+    <div>
+      <!-- RINGKASAN ISI WEBSITE -->
+      <div class="postbox">
+        <div class="postbox__head"><h2>Ringkasan Isi Website</h2></div>
+        <div class="postbox__body">
+          <div class="glance-grid">
+            <a href="/pages" class="glance-item"><span>Total Halaman</span><strong>{pages.length}</strong></a>
+            <a href="/articles" class="glance-item"><span>Artikel Berita</span><strong>{articles.length}</strong></a>
+            <a href="/portfolio" class="glance-item"><span>Studi Kasus</span><strong>{caseStudies.length}</strong></a>
+            <a href="/media" class="glance-item"><span>Foto &amp; Media</span><strong>{mediaItems.length}</strong></a>
+            <a href="/structured" class="glance-item"><span>Testimoni Klien</span><strong>{testimonialsCount}</strong></a>
+            {isAdmin && <a href="/users" class="glance-item"><span>Akun Pengguna</span><strong>{usersList.length}</strong></a>}
+          </div>
+          <p class="muted" style="margin:12px 0 0;">
+            Status tayang: <strong>{publishedCount} sudah tayang</strong> · {draftCount} konsep (draft) · Alamat web: <code>{site.origin}</code>
+          </p>
+        </div>
+      </div>
+
+      <!-- RINGKASAN TRAFIK & PIXEL -->
+      {isEditor && (
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Ringkasan Trafik &amp; Pixel (7 Hari Terakhir)</h2>
+            <a href="/analytics" class="muted">Laporan Lengkap →</a>
+          </div>
+          <div class="postbox__body">
+            <div class="glance-grid" style="grid-template-columns:repeat(3,1fr);">
+              <a href="/analytics" class="glance-item">
+                <span>Kunjungan</span>
+                <strong>{analyticsReport.summary.totalPageviews}</strong>
+              </a>
+              <a href="/analytics" class="glance-item">
+                <span>Klik WA &amp; CTA</span>
+                <strong style="color:var(--ok);">{analyticsReport.summary.waClicks + analyticsReport.summary.ctaClicks}</strong>
+              </a>
+              <a href="/analytics" class="glance-item">
+                <span>Konversi</span>
+                <strong style="color:var(--hcm-cobalt);">{analyticsReport.summary.conversionRate}%</strong>
+              </a>
+            </div>
+
+            <div style="display:flex;align-items:flex-end;gap:6px;height:54px;margin:14px 0 10px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
+              {analyticsReport.dailySeries.map((d) => {
+                const h = Math.max(8, Math.round((d.pageviews / maxDashViews) * 100));
+                return (
+                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;" title={`${d.date}: ${d.pageviews} kunjungan`}>
+                    <div style={`width:100%;max-width:26px;height:${h}%;background:${d.pageviews > 0 ? 'var(--hcm-cobalt)' : '#dfe4ea'};border-radius:3px 3px 0 0;`}></div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="muted" style="font-size:12px;">Pixel aktif:</span>
+                {activePixels.length > 0 ? (
+                  activePixels.map((px) => (
+                    <span class="badge badge--published">{px}</span>
+                  ))
+                ) : (
+                  <span class="muted" style="font-size:12px;">Belum ada ID Pixel diisi</span>
+                )}
+              </div>
+              <a href="/analytics" class="btn btn--sm btn--primary">Pantau &amp; Atur ID</a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <!-- RECENTLY UPDATED PAGES -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Halaman &amp; Artikel Terakhir Diubah</h2>
+          <a href="/pages" class="muted">Lihat semua →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Halaman</th>
+                <th>Status</th>
+                <th style="text-align:right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pages.slice(0, 7).map((p) => {
+                const isArt = p.slug.startsWith('berita-');
+                const isCase = p.slug.startsWith('kasus-');
+                const isSvc = p.slug.startsWith('layanan-') && p.slug !== 'layanan-web-konten';
+                const editHref = isArt ? `/articles/${p.slug}` : isCase ? `/portfolio/${p.slug}` : isSvc ? `/services/${p.slug}` : `/pages/${p.slug}`;
+                return (
+                  <tr>
+                    <td>
+                      <a href={editHref}><strong>{p.slug === 'index' ? '/ (Beranda)' : `/${p.slug}`}</strong></a>
+                      <div class="muted">{p.title.slice(0, 56)}{p.title.length > 56 ? '…' : ''}</div>
+                    </td>
+                    <td>
+                      <span class={`badge badge--${p.status}`}>
+                        {p.status === 'published' ? 'Tayang' : 'Konsep'}
+                      </span>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <a class="btn btn--sm btn--primary" href={editHref}>Ubah</a>
+                      {isEditor && <a class="btn btn--sm" href={`/pages/${p.slug}#media`} title="Ganti Gambar">Gambar</a>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <!-- TULIS IDE ARTIKEL CEPAT -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Tulis Ide Artikel Cepat</h2>
+          <a href="/articles" class="muted">Semua Artikel</a>
+        </div>
+        <div class="postbox__body">
+          <form id="quick-draft-form">
+            <div class="field">
+              <label for="qd-title">Judul Artikel Baru</label>
+              <input class="input" id="qd-title" required placeholder="Contoh: Tips Foto Produk Skincare untuk Shopee" />
+            </div>
+            <div class="field">
+              <label for="qd-body">Ringkasan / Catatan Awal Isi Artikel</label>
+              <textarea class="textarea" id="qd-body" rows="4" placeholder="Tulis poin utama yang ingin dibahas di artikel ini..."></textarea>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <button type="submit" class="btn btn--primary">Simpan sebagai Konsep</button>
+              <a href="/articles/new" class="muted">Buka Editor Lengkap →</a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- RECENT ACTIVITY -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Aktivitas Terbaru</h2>
+          {webhook.buildWebhookUrl ? (
+            <span class="badge badge--published">Webhook Aktif</span>
+          ) : (
+            <a href="/integrations" class="badge badge--draft">Webhook Belum Diatur</a>
+          )}
+        </div>
+        <div class="postbox__body">
+          {logs.length === 0 ? (
+            <p class="muted" style="margin:0;">Belum ada aktivitas tercatat.</p>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <tbody>
+                  {logs.map((l) => (
+                    <tr>
+                      <td style="padding:7px 4px;">
+                        <strong>{actionLabels[l.action] || l.action}</strong>
+                        <div class="muted"><code>{l.target}</code> · {l.actor}</div>
+                      </td>
+                      <td class="muted" style="text-align:right;padding:7px 4px;white-space:nowrap;">
+                        {l.created_at.slice(0, 16).replace('T', ' ')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.getElementById('quick-draft-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('qd-title').value.trim();
+      const note = document.getElementById('qd-body').value.trim();
+      if (!title) return;
+
+      const res = await fetch('/api/admin/articles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          excerpt: note || title,
+          bodyHtml: '<h2>Pendahuluan</h2><p>' + (note || 'Lanjutkan menulis isi artikel di sini.') + '</p>',
+          status: 'draft',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan draft', false);
+      window.showToast('Draft artikel tersimpan! Membuka editor...');
+      setTimeout(() => { location.href = '/articles/' + encodeURIComponent(data.slug); }, 600);
+    });
+  </script>
+</AdminLayout>

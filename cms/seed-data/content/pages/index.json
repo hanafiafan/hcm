@@ -1,0 +1,115 @@
+{
+  "lang": "id",
+  "title": "HCM (HAN Creative Marketing) | Growth Partner Shopee & TikTok Shop",
+  "description": "HCM (HAN Creative Marketing) adalah growth partner brand Anda: membantu bisnis tumbuh terukur di Shopee & TikTok Shop lewat strategi digital menyeluruh.",
+  "canonical": "%%origin%%/",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "HCM (HAN Creative Marketing) | Growth Partner Shopee & TikTok Shop",
+    "description": "HCM (HAN Creative Marketing) adalah growth partner brand Anda: membantu bisnis tumbuh terukur di Shopee & TikTok Shop lewat strategi digital menyeluruh.",
+    "url": "%%origin%%/",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-900.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "image",
+      "href": "assets/video/showreel-hcm.webp",
+      "fetchpriority": "high"
+    },
+    {
+      "href": "assets/fonts/Baila-Regular.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-300.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-hero-accueil.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Layanan apa saja yang HCM sediakan?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"HCM menyediakan delapan layanan: Marketplace Optimization, Ads Optimization, KOL Service, Web Development, Live Marketplace, Social Media Management, Foto & Video Produk, serta Desain Logo & Kemasan. Semuanya dikerjakan end-to-end oleh satu tim.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah ada konsultasi gratis?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ada. Tahap Bedah Brand gratis: kami menganalisis kondisi toko, struktur biaya, dan potensi brand Anda sebelum menyusun rekomendasi.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Bagaimana cara kerja HCM?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Kami bekerja dalam lima tahap: konsultasi & audit, bedah brand, forecasting & strategy, dealing & execution, lalu laporan mingguan dan bulanan.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Bagaimana jika target saya belum realistis?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Kami akan menyampaikannya sejak awal. Setelah itu kami menawarkan beberapa opsi strategi, yaitu aman, seimbang, atau agresif, yang paling masuk akal untuk brand Anda.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Brand seperti apa yang HCM tangani?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Brand lintas kategori, mulai dari skincare & beauty, parfum, F&B, fashion, hingga pet care, dari early-stage startup sampai industry leader. Lihat portofolio kami.\"\n   }\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "accueil",
+    "data-variante": "allegee",
+    "data-entree": "",
+    "data-type-page": "accueil",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script>\n\n<script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script>\n<script src=\"assets/js/p-hero-accueil.js?v=%%v%%\" defer></script>\n<script>(function(){var f=function(){if(f.ok)return;f.ok=1;[].forEach.call(document.querySelectorAll('img[data-src]'),function(i){if(i.dataset.srcset)i.srcset=i.dataset.srcset;i.src=i.dataset.src;i.removeAttribute('data-srcset');i.removeAttribute('data-src')})};['scroll','wheel','touchstart','pointerdown','keydown'].forEach(function(t){addEventListener(t,f,{once:true,passive:true})});addEventListener('load',function(){setTimeout(f,3000)})})()</script>",
+  "headerAncres": false,
+  "current": {
+    "top": {}
+  }
+}

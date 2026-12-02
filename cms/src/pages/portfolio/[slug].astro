@@ -1,0 +1,29 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import PortfolioEditor from '../../components/PortfolioEditor.astro';
+import { canEditPages, getSessionUser } from '../../lib/auth';
+import { dbGet } from '../../lib/db';
+import { extractCaseStudyFromPage } from '../../lib/portfolio';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const slug = Astro.params.slug || '';
+const row = await dbGet<{
+  slug: string;
+  title: string;
+  description: string;
+  status: string;
+  html_content: string;
+  updated_at: string;
+}>('SELECT slug, title, description, status, html_content, updated_at FROM pages WHERE slug = ?', [slug]);
+
+if (!row) return Astro.redirect('/portfolio');
+const item = extractCaseStudyFromPage(row);
+---
+<AdminLayout title={`Edit Kasus: ${item.title}`} activeNav="portfolio" user={user}>
+  <a slot="actions" href="/portfolio" class="btn btn--sm">← Semua Studi Kasus</a>
+
+  <PortfolioEditor mode="edit" item={item} />
+</AdminLayout>

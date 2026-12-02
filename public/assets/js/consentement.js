@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var GTM = ''; // isi ID Google Tag Manager HCM (GTM-XXXXXXX) saat sudah ada
+var GTM = window.__HCM_GTM || ''; // isi ID Google Tag Manager HCM (GTM-XXXXXXX) via CMS atau di sini
 var REVISION = 1;
 var moi = document.currentScript && document.currentScript.src;
 var base = moi ? moi.replace(/js\/consentement\.js.*$/, 'vendor/cookieconsent-3.1.0/') : '/assets/vendor/cookieconsent-3.1.0/';

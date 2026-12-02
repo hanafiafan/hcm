@@ -1,0 +1,143 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canManageSystem, getSessionUser } from '../lib/auth';
+import { dbAll, dbGet } from '../lib/db';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canManageSystem(user)) return Astro.redirect('/');
+
+const keys = await dbAll<{ id: string; name: string; key_prefix: string; created_at: string; last_used_at: string | null }>(
+  'SELECT id, name, key_prefix, created_at, last_used_at FROM api_keys ORDER BY created_at DESC',
+);
+const webhookRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['webhook']);
+const webhook = webhookRow
+  ? (JSON.parse(webhookRow.value_json) as { buildWebhookUrl?: string; buildWebhookSecret?: string; lastTriggeredAt?: string; lastStatus?: string })
+  : {};
+---
+<AdminLayout title="Integrasi & Headless API" activeNav="integrations" user={user}>
+  <div class="grid-2">
+    <div class="card">
+      <h2 class="card__title">Endpoint Headless REST API</h2>
+      <p class="muted">Gunakan endpoint berikut dari web utama (<code>hancreativemarketing.com</code>) atau aplikasi lain:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Endpoint</th><th>Fungsi</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/health</code></td><td>Status CMS &amp; jumlah halaman</td></tr>
+            <tr><td><code>GET /api/v1/site</code></td><td>Konfigurasi brand &amp; JSON-LD organisasi</td></tr>
+            <tr><td><code>GET /api/v1/pages</code></td><td>Daftar seluruh halaman published</td></tr>
+            <tr><td><code>GET /api/v1/pages/[slug]</code></td><td>Detail meta &amp; HTML halaman tertentu</td></tr>
+            <tr><td><code>GET /api/v1/export</code></td><td>Bundle penuh (site + semua halaman) untuk Astro build</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;">
+        <a class="btn btn--sm" href="/api/v1/export" target="_blank">Uji GET /api/v1/export ↗</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Build &amp; Deploy Webhook</h2>
+      <p class="muted">Dipanggil saat Anda menekan tombol <strong>Publish / Trigger Rebuild</strong> di kanan atas (mis. webhook Coolify atau GitHub Actions).</p>
+      <form id="webhook-form">
+        <div class="field">
+          <label for="wh-url">Build Webhook URL</label>
+          <input class="input" id="wh-url" value={webhook.buildWebhookUrl || ''} placeholder="https://coolify.hancreativemarketing.com/api/v1/deploy?uuid=..." />
+        </div>
+        <div class="field">
+          <label for="wh-sec">Webhook Secret / Bearer Token (opsional)</label>
+          <input class="input" id="wh-sec" type="password" value={webhook.buildWebhookSecret || ''} placeholder="••••••••" />
+        </div>
+        {webhook.lastTriggeredAt && (
+          <p class="muted">Terakhir dipicu: {webhook.lastTriggeredAt} ({webhook.lastStatus})</p>
+        )}
+        <button type="submit" class="btn btn--primary">Simpan Webhook</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      <div>
+        <h2 class="card__title" style="margin:0;">API Keys (Opsional untuk akses Draft &amp; Preview)</h2>
+        <div class="muted">Kirim header <code>X-API-Key: hcm_live_...</code> untuk mengakses halaman berstatus draft via API.</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input id="key-name" class="input" style="width:220px;" placeholder="Nama key (mis. Astro Build)" />
+        <button id="btn-new-key" type="button" class="btn btn--primary">+ Buat API Key</button>
+      </div>
+    </div>
+
+    <div id="new-key-box" class="card" style="display:none;background:#eff6ff;border-color:#93c5fd;margin-bottom:14px;">
+      <strong>API Key Baru (simpan sekarang, hanya tampil sekali):</strong>
+      <div style="margin-top:6px;"><code id="new-key-val" style="font-size:13px;"></code></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Nama</th><th>Prefix</th><th>Dibuat</th><th>Terakhir Dipakai</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {keys.length === 0 ? (
+            <tr><td colspan="5" class="muted">Belum ada API key. Endpoint publik published tetap dapat diakses tanpa key.</td></tr>
+          ) : (
+            keys.map((k) => (
+              <tr>
+                <td><strong>{k.name}</strong></td>
+                <td><code>{k.key_prefix}</code></td>
+                <td class="muted">{k.created_at.slice(0, 10)}</td>
+                <td class="muted">{k.last_used_at ? k.last_used_at.slice(0, 16).replace('T', ' ') : '-'}</td>
+                <td><button type="button" class="btn btn--sm btn--danger btn-del-key" data-id={k.id}>Hapus</button></td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.getElementById('webhook-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhook: {
+            buildWebhookUrl: document.getElementById('wh-url').value,
+            buildWebhookSecret: document.getElementById('wh-sec').value,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan webhook', false);
+      window.showToast('Webhook berhasil disimpan!');
+    });
+
+    document.getElementById('btn-new-key')?.addEventListener('click', async () => {
+      const name = document.getElementById('key-name').value || 'Web Utama Build Key';
+      const res = await fetch('/api/admin/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal membuat API Key', false);
+      document.getElementById('new-key-val').textContent = data.rawKey;
+      document.getElementById('new-key-box').style.display = 'block';
+      window.showToast('API Key baru dibuat!');
+    });
+
+    document.querySelectorAll('.btn-del-key').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Hapus API key ini?')) return;
+        const res = await fetch('/api/admin/api-keys', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: btn.dataset.id }),
+        });
+        if (res.ok) location.reload();
+      });
+    });
+  </script>
+</AdminLayout>

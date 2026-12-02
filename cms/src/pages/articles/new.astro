@@ -1,0 +1,29 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import ArticleEditor from '../../components/ArticleEditor.astro';
+import { getSessionUser } from '../../lib/auth';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const today = new Date().toISOString().slice(0, 10);
+---
+<AdminLayout title="Tambah Artikel Baru" activeNav="articles-new" user={user}>
+  <a slot="actions" href="/articles" class="btn btn--sm">← Semua Artikel</a>
+
+  <ArticleEditor
+    mode="create"
+    article={{
+      slug: '',
+      title: '',
+      excerpt: '',
+      publishedDate: today,
+      category: 'Tips marketplace',
+      coverImage: 'assets/img/hcm/kosong-1x1.jpg',
+      bodyHtml: '<h2>Pendahuluan</h2><p>Tulis pembuka artikel di sini.</p><h2>Poin Utama</h2><p>Jelaskan poin penting untuk pembaca dan pemilik brand.</p>',
+      status: 'published',
+      updatedAt: today,
+      updatedBy: user.email,
+    }}
+  />
+</AdminLayout>

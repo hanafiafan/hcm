@@ -1,0 +1,261 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { getSessionUser } from '../lib/auth';
+import { getNavigationConfig } from '../lib/navigation';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const nav = await getNavigationConfig();
+---
+<AdminLayout title="Navigasi, CTA Penutup & Footer" activeNav="navigation" user={user}>
+  <button slot="actions" id="btn-save-nav" type="button" class="btn btn--primary">Simpan Perubahan (Ctrl+S)</button>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab is-active" data-tab="header">1. Menu Header &amp; Submenu</button>
+      <button type="button" class="tab" data-tab="closing">2. CTA Penutup</button>
+      <button type="button" class="tab" data-tab="footer">3. Footer &amp; Keluarga HAN</button>
+    </div>
+
+    <!-- TAB 1: HEADER & SUBMENU -->
+    <div class="tab-panel is-active" data-panel="header">
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="card" style="background:#f8fafc;">
+          <h3 class="card__title">Tombol CTA Header</h3>
+          <div class="grid-2">
+            <div class="field"><label>Label Tombol</label><input class="input" id="cta-label" value={nav.cta.label} /></div>
+            <div class="field"><label>Tujuan (href)</label><input class="input" id="cta-href" value={nav.cta.href} /></div>
+          </div>
+        </div>
+        <div class="card" style="background:#f8fafc;">
+          <h3 class="card__title">Menu Berita (Top Level)</h3>
+          <div class="grid-2">
+            <div class="field"><label>Label Menu</label><input class="input" id="news-label" value={nav.news.label} /></div>
+            <div class="field"><label>Tujuan (href)</label><input class="input" id="news-href" value={nav.news.href} /></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="nav-groups-root"></div>
+    </div>
+
+    <!-- TAB 2: CLOSING CTA -->
+    <div class="tab-panel" data-panel="closing">
+      <p class="muted" style="margin-top:0;">Banner CTA besar yang muncul di setiap halaman tepat di atas footer.</p>
+      <div class="grid-2">
+        <div class="field"><label>Teks Awal Judul</label><input class="input" id="cl-t0" value={nav.closing.title[0]} /></div>
+        <div class="field"><label>Kata Aksen Script (<code>.baila</code>)</label><input class="input" id="cl-t1" value={nav.closing.title[1]} /></div>
+        <div class="field"><label>Teks Tengah</label><input class="input" id="cl-t2" value={nav.closing.title[2]} /></div>
+        <div class="field"><label>Kata Akhir (dengan bintang)</label><input class="input" id="cl-t3" value={nav.closing.title[3]} /></div>
+      </div>
+      <div class="field">
+        <label>Kalimat Pendukung (Lead)</label>
+        <input class="input" id="cl-lead" value={nav.closing.lead} />
+      </div>
+    </div>
+
+    <!-- TAB 3: FOOTER -->
+    <div class="tab-panel" data-panel="footer">
+      <h3 class="card__title">Kartu Keluarga HAN (3 Usaha)</h3>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field"><label>Label Bagian</label><input class="input" id="fg-label" value={nav.footer.groupLabel} /></div>
+        <div class="field"><label>Aria Label Daftar</label><input class="input" id="fg-list-label" value={nav.footer.groupListLabel} /></div>
+      </div>
+      <div id="footer-group-root"></div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
+      <h3 class="card__title">Kolom Link Perusahaan &amp; Info Studio</h3>
+      <div class="grid-2">
+        <div class="field"><label>Judul Kolom Perusahaan</label><input class="input" id="fc-label" value={nav.footer.companyColumnLabel} /></div>
+        <div class="field"><label>Area Layanan</label><input class="input" id="f-area" value={nav.footer.studioArea} /></div>
+        <div class="field"><label>Label Area</label><input class="input" id="f-studio-lbl" value={nav.footer.studioLabel} /></div>
+        <div class="field"><label>Label Kontak</label><input class="input" id="f-contact-lbl" value={nav.footer.contactLabel} /></div>
+        <div class="field"><label>Teks Kursor Copyright</label><input class="input" id="f-cursor" value={nav.footer.cursor} /></div>
+        <div class="field"><label>Teks Tombol Cookie</label><input class="input" id="f-cookies" value={nav.footer.cookies} /></div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:13px;">Link Kolom Perusahaan</strong>
+            <button type="button" class="btn btn--sm" id="btn-add-company-link">+ Tambah Link</button>
+          </div>
+          <div id="company-links-root"></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:13px;">Link Legal (Bawah Footer)</strong>
+            <button type="button" class="btn btn--sm" id="btn-add-legal-link">+ Tambah Legal</button>
+          </div>
+          <div id="legal-links-root"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ initialNav: nav }}>
+    const state = JSON.parse(JSON.stringify(initialNav));
+
+    // Tabs
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      const k = t.dataset.tab;
+      tabs.forEach((x) => x.classList.toggle('is-active', x === t));
+      panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === k));
+    }));
+
+    function renderNavGroups() {
+      const root = document.getElementById('nav-groups-root');
+      const keys = [
+        { key: 'services', title: 'Menu Layanan' },
+        { key: 'work', title: 'Menu Portofolio' },
+        { key: 'about', title: 'Menu Tentang' },
+      ];
+      root.innerHTML = keys.map(({ key, title }) => {
+        const g = state[key];
+        const itemsHtml = g.items.map((it, i) => `
+          <div class="block-item" style="display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:8px;align-items:center;">
+            <input class="input ng-item" data-g="${key}" data-i="${i}" data-f="label" value="${(it.label || '').replace(/"/g, '&quot;')}" placeholder="Label" />
+            <input class="input ng-item" data-g="${key}" data-i="${i}" data-f="href" value="${(it.href || '').replace(/"/g, '&quot;')}" placeholder="Slug / URL" />
+            <input class="input ng-item" data-g="${key}" data-i="${i}" data-f="sub" value="${(it.sub || '').replace(/"/g, '&quot;')}" placeholder="Deskripsi singkat (opsional)" />
+            <button type="button" class="btn btn--sm btn--danger ng-del" data-g="${key}" data-i="${i}">×</button>
+          </div>
+        `).join('');
+        return `
+          <div class="sec-group">
+            <div class="sec-group__head">
+              <strong>${title} (${g.items.length} submenu)</strong>
+              <button type="button" class="btn btn--sm ng-add" data-g="${key}">+ Tambah Item</button>
+            </div>
+            <div class="sec-group__body">
+              <div class="grid-2" style="gap:10px;">
+                <div class="field"><label>Label Menu Utama</label><input class="input ng-meta" data-g="${key}" data-f="label" value="${g.label}" /></div>
+                <div class="field"><label>URL Menu Utama</label><input class="input ng-meta" data-g="${key}" data-f="href" value="${g.href}" /></div>
+                <div class="field"><label>Link "Semua ..."</label><input class="input ng-meta" data-g="${key}" data-f="all" value="${g.all}" /></div>
+                <div class="field"><label>Headline Panel (Plain + Aksen)</label>
+                  <div style="display:flex;gap:6px;">
+                    <input class="input ng-lead" data-g="${key}" data-li="0" value="${g.lead[0]}" />
+                    <input class="input ng-lead" data-g="${key}" data-li="1" value="${g.lead[1]}" />
+                  </div>
+                </div>
+              </div>
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      root.querySelectorAll('.ng-meta').forEach((el) => el.addEventListener('input', () => {
+        state[el.dataset.g][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.ng-lead').forEach((el) => el.addEventListener('input', () => {
+        state[el.dataset.g].lead[Number(el.dataset.li)] = el.value;
+      }));
+      root.querySelectorAll('.ng-item').forEach((el) => el.addEventListener('input', () => {
+        state[el.dataset.g].items[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.ng-del').forEach((btn) => btn.addEventListener('click', () => {
+        state[btn.dataset.g].items.splice(Number(btn.dataset.i), 1);
+        renderNavGroups();
+      }));
+      root.querySelectorAll('.ng-add').forEach((btn) => btn.addEventListener('click', () => {
+        state[btn.dataset.g].items.push({ href: '', label: 'Menu Baru', sub: '' });
+        renderNavGroups();
+      }));
+    }
+
+    function renderFooterGroup() {
+      const root = document.getElementById('footer-group-root');
+      root.innerHTML = state.footer.groupItems.map((g, i) => `
+        <div class="block-item" style="margin-bottom:10px;">
+          <div class="grid-2" style="gap:8px;">
+            <div class="field"><label>Label Aktivitas (${g.logo.alt})</label><input class="input fg-in" data-i="${i}" data-f="act" value="${g.act}" /></div>
+            <div class="field"><label>URL Tujuan</label><input class="input fg-in" data-i="${i}" data-f="href" value="${g.href}" /></div>
+            <div class="field"><label>Teks Link</label><input class="input fg-in" data-i="${i}" data-f="link" value="${g.link}" /></div>
+            <div class="field"><label>Path Logo</label><input class="input fg-logo" data-i="${i}" value="${g.logo.src}" /></div>
+          </div>
+          <div class="field" style="margin-bottom:0;"><label>Deskripsi Usaha</label><textarea class="textarea fg-in" data-i="${i}" data-f="text" rows="2">${g.text}</textarea></div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.fg-in').forEach((el) => el.addEventListener('input', () => {
+        state.footer.groupItems[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.fg-logo').forEach((el) => el.addEventListener('input', () => {
+        state.footer.groupItems[Number(el.dataset.i)].logo.src = el.value;
+      }));
+    }
+
+    function renderLinkList(rootId, arrKey) {
+      const root = document.getElementById(rootId);
+      const list = state.footer[arrKey];
+      root.innerHTML = list.map((it, i) => `
+        <div class="block-item" style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px;">
+          <input class="input fl-in" data-k="${arrKey}" data-i="${i}" data-f="label" value="${it.label}" placeholder="Label" />
+          <input class="input fl-in" data-k="${arrKey}" data-i="${i}" data-f="href" value="${it.href}" placeholder="Slug" />
+          <button type="button" class="btn btn--sm btn--danger fl-del" data-k="${arrKey}" data-i="${i}">×</button>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.fl-in').forEach((el) => el.addEventListener('input', () => {
+        state.footer[el.dataset.k][Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.fl-del').forEach((btn) => btn.addEventListener('click', () => {
+        state.footer[btn.dataset.k].splice(Number(btn.dataset.i), 1);
+        renderLinkList(rootId, arrKey);
+      }));
+    }
+
+    document.getElementById('btn-add-company-link')?.addEventListener('click', () => {
+      state.footer.companyLinks.push({ href: '', label: 'Link Baru' });
+      renderLinkList('company-links-root', 'companyLinks');
+    });
+    document.getElementById('btn-add-legal-link')?.addEventListener('click', () => {
+      state.footer.legal.push({ href: '', label: 'Halaman Legal' });
+      renderLinkList('legal-links-root', 'legal');
+    });
+
+    renderNavGroups();
+    renderFooterGroup();
+    renderLinkList('company-links-root', 'companyLinks');
+    renderLinkList('legal-links-root', 'legal');
+
+    async function saveNav() {
+      state.cta.label = document.getElementById('cta-label').value;
+      state.cta.href = document.getElementById('cta-href').value;
+      state.news.label = document.getElementById('news-label').value;
+      state.news.href = document.getElementById('news-href').value;
+      state.closing.title = [
+        document.getElementById('cl-t0').value,
+        document.getElementById('cl-t1').value,
+        document.getElementById('cl-t2').value,
+        document.getElementById('cl-t3').value,
+      ];
+      state.closing.lead = document.getElementById('cl-lead').value;
+      state.footer.groupLabel = document.getElementById('fg-label').value;
+      state.footer.groupListLabel = document.getElementById('fg-list-label').value;
+      state.footer.companyColumnLabel = document.getElementById('fc-label').value;
+      state.footer.studioArea = document.getElementById('f-area').value;
+      state.footer.studioLabel = document.getElementById('f-studio-lbl').value;
+      state.footer.contactLabel = document.getElementById('f-contact-lbl').value;
+      state.footer.cursor = document.getElementById('f-cursor').value;
+      state.footer.cookies = document.getElementById('f-cookies').value;
+
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ navigation: state }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan navigasi', false);
+      window.showToast('Navigasi, CTA & Footer berhasil disimpan!');
+    }
+
+    document.getElementById('btn-save-nav')?.addEventListener('click', saveNav);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNav(); }
+    });
+  </script>
+</AdminLayout>

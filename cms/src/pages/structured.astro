@@ -1,0 +1,383 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { getSessionUser } from '../lib/auth';
+import { dbAll } from '../lib/db';
+import { extractFaqs, extractPartnerLogos, extractTeamMembers, extractTestimonials } from '../lib/structured';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const allPages = await dbAll<{ slug: string; title: string; html_content: string }>(
+  'SELECT slug, title, html_content FROM pages ORDER BY slug ASC',
+);
+
+const faqPages = allPages
+  .filter((p) => p.html_content.includes('class="qa"'))
+  .map((p) => ({ slug: p.slug, title: p.title, count: extractFaqs(p.html_content).length }));
+
+const selectedFaqSlug = Astro.url.searchParams.get('faqSlug') || 'index';
+const activeFaqPage = allPages.find((p) => p.slug === selectedFaqSlug) || allPages.find((p) => p.slug === 'index');
+const initialFaqs = activeFaqPage ? extractFaqs(activeFaqPage.html_content) : [];
+
+const homePage = allPages.find((p) => p.slug === 'index');
+const aboutPage = allPages.find((p) => p.slug === 'tentang');
+const initialTestimonials = homePage ? extractTestimonials(homePage.html_content) : [];
+const initialTeam = aboutPage ? extractTeamMembers(aboutPage.html_content) : [];
+const initialLogos = homePage ? extractPartnerLogos(homePage.html_content) : [];
+---
+<AdminLayout title="Elemen HCM: Testimoni, FAQ, Tim & Mitra" activeNav="structured" user={user}>
+  <a slot="actions" href="/pages/index" class="btn btn--sm">Edit Beranda ↗</a>
+  <a slot="actions" href="/pages/tentang" class="btn btn--sm">Edit Tentang ↗</a>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab is-active" data-tab="testimonials">1. Testimoni ({initialTestimonials.length})</button>
+      <button type="button" class="tab" data-tab="faqs">2. FAQ Halaman ({initialFaqs.length})</button>
+      <button type="button" class="tab" data-tab="team">3. Kartu Tim HCM ({initialTeam.length})</button>
+      <button type="button" class="tab" data-tab="logos">4. Logo Mitra Klien ({initialLogos.length})</button>
+    </div>
+
+    <!-- TAB 1: TESTIMONIALS -->
+    <div class="tab-panel is-active" data-panel="testimonials">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="muted">Kelola testimoni klien di Beranda. Otomatis memperbarui tab indeks (01..0N) dan foto klien.</div>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-add-testi" type="button" class="btn">+ Tambah Testimoni</button>
+          <button id="btn-save-testi" type="button" class="btn btn--primary">Simpan Testimoni</button>
+        </div>
+      </div>
+      <div id="testi-root"></div>
+    </div>
+
+    <!-- TAB 2: FAQ -->
+    <div class="tab-panel" data-panel="faqs">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label for="faq-page-select" style="font-weight:700;font-size:13px;">Pilih Halaman:</label>
+          <select id="faq-page-select" class="select" style="width:280px;">
+            {faqPages.map((fp) => (
+              <option value={fp.slug} selected={fp.slug === activeFaqPage?.slug}>
+                {fp.slug === 'index' ? '/ (Beranda)' : `/${fp.slug}`} ({fp.count} FAQ)
+              </option>
+            ))}
+          </select>
+          <span class="muted">Sinkron otomatis ke Schema <code>FAQPage</code></span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-add-faq" type="button" class="btn">+ Tambah FAQ</button>
+          <button id="btn-save-faq" type="button" class="btn btn--primary">Simpan FAQ</button>
+        </div>
+      </div>
+      <div id="faq-root"></div>
+    </div>
+
+    <!-- TAB 3: TEAM LANYARDS -->
+    <div class="tab-panel" data-panel="team">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="muted">Edit kartu lanyard tim di halaman <code>/tentang</code> (nama, jabatan, bio, foto, dan tag keahlian).</div>
+        <button id="btn-save-team" type="button" class="btn btn--primary">Simpan Tim HCM</button>
+      </div>
+      <div id="team-root"></div>
+    </div>
+
+    <!-- TAB 4: PARTNER LOGOS -->
+    <div class="tab-panel" data-panel="logos">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="muted">Ganti logo klien/mitra dummy di Beranda dengan logo brand asli Anda (SVG/PNG).</div>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-add-logo" type="button" class="btn">+ Tambah Logo</button>
+          <button id="btn-save-logos" type="button" class="btn btn--primary">Simpan Logo Mitra</button>
+        </div>
+      </div>
+      <div id="logos-root"></div>
+    </div>
+  </div>
+
+  <!-- MEDIA PICKER MODAL -->
+  <div id="media-modal" class="modal-backdrop">
+    <div class="modal modal--wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:17px;">Pilih atau Upload Gambar / Logo</h2>
+        <div style="display:flex;gap:8px;">
+          <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+            + Upload Gambar Baru
+            <input id="mm-upload" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button id="mm-close" type="button" class="btn btn--sm">Tutup</button>
+        </div>
+      </div>
+      <div id="mm-grid" class="media-grid"></div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ initialTestimonials, initialFaqs, initialTeam, initialLogos, activeSlug: activeFaqPage?.slug || 'index' }}>
+    const testimonials = JSON.parse(JSON.stringify(initialTestimonials));
+    let faqs = JSON.parse(JSON.stringify(initialFaqs));
+    const team = JSON.parse(JSON.stringify(initialTeam));
+    const logos = JSON.parse(JSON.stringify(initialLogos));
+    let currentFaqSlug = activeSlug;
+
+    // Tabs (supports ?tab=team|logos|faqs|testimonials)
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    function openTab(k) {
+      tabs.forEach((x) => x.classList.toggle('is-active', x.dataset.tab === k));
+      panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === k));
+    }
+    tabs.forEach((t) => t.addEventListener('click', () => openTab(t.dataset.tab)));
+    const urlTab = new URLSearchParams(location.search).get('tab');
+    if (urlTab) openTab(urlTab);
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderTestimonials() {
+      const root = document.getElementById('testi-root');
+      root.innerHTML = testimonials.map((t, i) => `
+        <div class="sec-group" style="margin-bottom:12px;">
+          <div class="sec-group__head">
+            <strong>#${i + 1} · ${esc(t.name)} <span class="muted">(${esc(t.role)})</span></strong>
+            <div style="display:flex;gap:6px;">
+              ${i > 0 ? `<button type="button" class="btn btn--sm t-up" data-i="${i}">↑</button>` : ''}
+              ${i < testimonials.length - 1 ? `<button type="button" class="btn btn--sm t-dn" data-i="${i}">↓</button>` : ''}
+              <button type="button" class="btn btn--sm btn--danger t-del" data-i="${i}">Hapus</button>
+            </div>
+          </div>
+          <div class="sec-group__body">
+            <div style="display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:start;">
+              <div style="text-align:center;">
+                <img src="${t.image.startsWith('/') ? t.image : '/' + t.image}" alt="" class="media-thumb" style="width:86px;height:86px;margin-bottom:6px;" />
+                <button type="button" class="btn btn--sm t-pick" data-i="${i}" style="width:100%;">Foto</button>
+              </div>
+              <div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field"><label>Nama Klien / Brand</label><input class="input t-in" data-i="${i}" data-f="name" value="${esc(t.name)}" /></div>
+                  <div class="field"><label>Jabatan / Kategori</label><input class="input t-in" data-i="${i}" data-f="role" value="${esc(t.role)}" /></div>
+                  <div class="field"><label>Badge Foto</label><input class="input t-in" data-i="${i}" data-f="badge" value="${esc(t.badge)}" /></div>
+                  <div class="field"><label>Path Foto</label><input class="input t-in" data-i="${i}" data-f="image" value="${esc(t.image)}" /></div>
+                  <div class="field"><label>Teks Link</label><input class="input t-in" data-i="${i}" data-f="linkText" value="${esc(t.linkText)}" /></div>
+                  <div class="field"><label>URL Link</label><input class="input t-in" data-i="${i}" data-f="linkHref" value="${esc(t.linkHref)}" /></div>
+                </div>
+                <div class="field" style="margin-bottom:0;"><label>Kutipan Testimoni</label><textarea class="textarea t-in" data-i="${i}" data-f="quote" rows="2">${esc(t.quote)}</textarea></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.t-in').forEach((el) => el.addEventListener('input', () => {
+        testimonials[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.t-del').forEach((b) => b.addEventListener('click', () => {
+        if (testimonials.length <= 1) return window.showToast('Minimal harus ada 1 testimoni.', false);
+        testimonials.splice(Number(b.dataset.i), 1);
+        renderTestimonials();
+      }));
+      root.querySelectorAll('.t-up').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        [testimonials[i - 1], testimonials[i]] = [testimonials[i], testimonials[i - 1]];
+        renderTestimonials();
+      }));
+      root.querySelectorAll('.t-dn').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        [testimonials[i + 1], testimonials[i]] = [testimonials[i], testimonials[i + 1]];
+        renderTestimonials();
+      }));
+      root.querySelectorAll('.t-pick').forEach((b) => b.addEventListener('click', () => openMediaPicker({ type: 'testi', idx: Number(b.dataset.i) })));
+    }
+
+    function renderFaqs() {
+      const root = document.getElementById('faq-root');
+      root.innerHTML = faqs.map((f, i) => `
+        <div class="sec-group" style="margin-bottom:10px;">
+          <div class="sec-group__head">
+            <strong>Q${i + 1}: ${esc(f.question)}</strong>
+            <div style="display:flex;gap:6px;">
+              ${i > 0 ? `<button type="button" class="btn btn--sm f-up" data-i="${i}">↑</button>` : ''}
+              ${i < faqs.length - 1 ? `<button type="button" class="btn btn--sm f-dn" data-i="${i}">↓</button>` : ''}
+              <button type="button" class="btn btn--sm btn--danger f-del" data-i="${i}">Hapus</button>
+            </div>
+          </div>
+          <div class="sec-group__body">
+            <div class="field"><label>Pertanyaan</label><input class="input f-q" data-i="${i}" value="${esc(f.question)}" /></div>
+            <div class="field" style="margin-bottom:0;"><label>Jawaban (mendukung &lt;p&gt;, &lt;a href="..."&gt;, &lt;strong&gt;)</label>
+              <textarea class="textarea f-a" data-i="${i}" rows="3">${esc(f.answerHtml)}</textarea>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.f-q').forEach((el) => el.addEventListener('input', () => { faqs[Number(el.dataset.i)].question = el.value; }));
+      root.querySelectorAll('.f-a').forEach((el) => el.addEventListener('input', () => { faqs[Number(el.dataset.i)].answerHtml = el.value; }));
+      root.querySelectorAll('.f-del').forEach((b) => b.addEventListener('click', () => { faqs.splice(Number(b.dataset.i), 1); renderFaqs(); }));
+      root.querySelectorAll('.f-up').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        [faqs[i - 1], faqs[i]] = [faqs[i], faqs[i - 1]];
+        renderFaqs();
+      }));
+      root.querySelectorAll('.f-dn').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        [faqs[i + 1], faqs[i]] = [faqs[i], faqs[i + 1]];
+        renderFaqs();
+      }));
+    }
+
+    function renderTeam() {
+      const root = document.getElementById('team-root');
+      root.innerHTML = team.map((m, i) => `
+        <div class="sec-group" style="margin-bottom:12px;">
+          <div class="sec-group__head">
+            <strong>#${i + 1} · ${esc(m.name)} <span class="muted">(${esc(m.role)})</span></strong>
+          </div>
+          <div class="sec-group__body">
+            <div style="display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:start;">
+              <div style="text-align:center;">
+                <img src="${m.photo.startsWith('/') ? m.photo : '/' + m.photo}" alt="" class="media-thumb" style="width:86px;height:100px;margin-bottom:6px;" />
+                <button type="button" class="btn btn--sm tm-pick" data-i="${i}" style="width:100%;">Foto</button>
+              </div>
+              <div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field"><label>Nama Anggota</label><input class="input tm-in" data-i="${i}" data-f="name" value="${esc(m.name)}" /></div>
+                  <div class="field"><label>Jabatan / Role</label><input class="input tm-in" data-i="${i}" data-f="role" value="${esc(m.role)}" /></div>
+                  <div class="field"><label>Label Divisi</label><input class="input tm-in" data-i="${i}" data-f="division" value="${esc(m.division)}" /></div>
+                  <div class="field"><label>Tag Keahlian (pisahkan koma)</label><input class="input tm-tags" data-i="${i}" value="${esc((m.tags || []).join(', '))}" /></div>
+                </div>
+                <div class="field" style="margin-bottom:0;"><label>Bio Singkat (Belakang Kartu)</label><textarea class="textarea tm-in" data-i="${i}" data-f="bio" rows="2">${esc(m.bio)}</textarea></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.tm-in').forEach((el) => el.addEventListener('input', () => {
+        team[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.tm-tags').forEach((el) => el.addEventListener('input', () => {
+        team[Number(el.dataset.i)].tags = el.value.split(',').map((s) => s.trim()).filter(Boolean);
+      }));
+      root.querySelectorAll('.tm-pick').forEach((b) => b.addEventListener('click', () => openMediaPicker({ type: 'team', idx: Number(b.dataset.i) })));
+    }
+
+    function renderLogos() {
+      const root = document.getElementById('logos-root');
+      root.innerHTML = logos.map((l, i) => `
+        <div class="media-card">
+          <img class="media-thumb" style="background:#1730fc;object-fit:contain;padding:8px;" src="${l.src.startsWith('/') ? l.src : '/' + l.src}" alt="" />
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong>Logo Mitra #${i + 1} ${i < 9 ? '(Tampil Utama)' : '(Tambahan)'}</strong>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn--sm lg-pick" data-i="${i}">Ganti / Upload Logo</button>
+                <button type="button" class="btn btn--sm btn--danger lg-del" data-i="${i}">Hapus</button>
+              </div>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <input class="input lg-in" data-i="${i}" data-f="src" value="${esc(l.src)}" placeholder="Path logo (SVG/PNG)" />
+              <input class="input lg-in" data-i="${i}" data-f="alt" value="${esc(l.alt)}" placeholder="Nama brand mitra" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.lg-in').forEach((el) => el.addEventListener('input', () => {
+        logos[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.lg-del').forEach((b) => b.addEventListener('click', () => {
+        logos.splice(Number(b.dataset.i), 1);
+        renderLogos();
+      }));
+      root.querySelectorAll('.lg-pick').forEach((b) => b.addEventListener('click', () => openMediaPicker({ type: 'logo', idx: Number(b.dataset.i) })));
+    }
+
+    document.getElementById('btn-add-testi')?.addEventListener('click', () => {
+      testimonials.push({ name: 'Nama Klien Baru', role: 'Owner brand', quote: 'Tulis testimoni di sini.', image: 'assets/img/hcm/skincare-1.jpg', badge: 'Klien', linkText: 'Lihat portofolio', linkHref: 'portofolio' });
+      renderTestimonials();
+    });
+    document.getElementById('btn-add-faq')?.addEventListener('click', () => {
+      faqs.push({ question: 'Pertanyaan baru?', answerHtml: '<p>Jawaban lengkap untuk pertanyaan ini.</p>', open: false });
+      renderFaqs();
+    });
+    document.getElementById('btn-add-logo')?.addEventListener('click', () => {
+      openMediaPicker({ type: 'logo-new' });
+    });
+
+    document.getElementById('faq-page-select')?.addEventListener('change', async (e) => {
+      currentFaqSlug = e.target.value;
+      const res = await fetch('/api/admin/structured?faqSlug=' + encodeURIComponent(currentFaqSlug));
+      const data = await res.json();
+      faqs = data.faqs || [];
+      renderFaqs();
+    });
+
+    async function saveStructured(payload, msg) {
+      const res = await fetch('/api/admin/structured', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
+      window.showToast(msg);
+    }
+
+    document.getElementById('btn-save-testi')?.addEventListener('click', () => saveStructured({ type: 'testimonials', testimonials }, 'Testimoni beranda disimpan!'));
+    document.getElementById('btn-save-faq')?.addEventListener('click', () => saveStructured({ type: 'faqs', slug: currentFaqSlug, faqs }, 'FAQ & JSON-LD disimpan!'));
+    document.getElementById('btn-save-team')?.addEventListener('click', () => saveStructured({ type: 'team', team }, 'Kartu Tim HCM disimpan!'));
+    document.getElementById('btn-save-logos')?.addEventListener('click', () => saveStructured({ type: 'logos', logos }, 'Logo mitra beranda disimpan!'));
+
+    // Media Picker
+    const mediaModal = document.getElementById('media-modal');
+    const mmGrid = document.getElementById('mm-grid');
+    let cachedMedia = [];
+    let pickTarget = null;
+
+    function renderMediaGrid() {
+      mmGrid.innerHTML = cachedMedia.map((m) => `
+        <div class="media-tile" data-url="${m.url}">
+          <img src="${m.url.startsWith('/') ? m.url : '/' + m.url}" alt="${m.name}" loading="lazy" />
+          <div class="media-tile__meta"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</div></div>
+        </div>
+      `).join('');
+      mmGrid.querySelectorAll('.media-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const url = tile.dataset.url;
+          if (pickTarget.type === 'testi') { testimonials[pickTarget.idx].image = url; renderTestimonials(); }
+          else if (pickTarget.type === 'team') { team[pickTarget.idx].photo = url; renderTeam(); }
+          else if (pickTarget.type === 'logo') { logos[pickTarget.idx].src = url; renderLogos(); }
+          else if (pickTarget.type === 'logo-new') { logos.push({ src: url, alt: 'Brand Mitra' }); renderLogos(); }
+          mediaModal.classList.remove('is-open');
+        });
+      });
+    }
+
+    async function openMediaPicker(target) {
+      pickTarget = target;
+      mediaModal.classList.add('is-open');
+      if (cachedMedia.length === 0) {
+        const res = await fetch('/api/admin/media');
+        const data = await res.json();
+        cachedMedia = data.items || [];
+      }
+      renderMediaGrid();
+    }
+
+    document.getElementById('mm-close')?.addEventListener('click', () => mediaModal.classList.remove('is-open'));
+    document.getElementById('mm-upload')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+      cachedMedia.unshift(data.item);
+      renderMediaGrid();
+    });
+
+    renderTestimonials();
+    renderFaqs();
+    renderTeam();
+    renderLogos();
+  </script>
+</AdminLayout>

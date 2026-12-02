@@ -1,0 +1,149 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canEditPages, getSessionUser } from '../../lib/auth';
+import { dbAll, dbGet } from '../../lib/db';
+import { extractBeforeAfter, extractCaseStudyFromPage } from '../../lib/portfolio';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const rows = await dbAll<{
+  slug: string;
+  title: string;
+  description: string;
+  status: string;
+  html_content: string;
+  updated_at: string;
+}>("SELECT slug, title, description, status, html_content, updated_at FROM pages WHERE slug LIKE 'kasus-%' ORDER BY slug ASC");
+
+const portPage = await dbGet<{ html_content: string }>("SELECT html_content FROM pages WHERE slug = 'portofolio'");
+const beforeAfter = portPage ? extractBeforeAfter(portPage.html_content) : [];
+const items = rows.map(extractCaseStudyFromPage);
+---
+<AdminLayout title="Portofolio & Hasil Nyata" activeNav="portfolio" user={user}>
+  <a slot="actions" href="/portfolio/new" class="btn btn--primary">+ Tambah Studi Kasus</a>
+  <a slot="actions" href="/pages/portofolio" class="btn">Edit Tampilan Halaman /portofolio</a>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab is-active" data-tab="cases">1. Daftar Studi Kasus ({items.length})</button>
+      <button type="button" class="tab" data-tab="ba">2. Angka Sebelum &amp; Sesudah ({beforeAfter.length})</button>
+    </div>
+
+    <div class="tab-panel is-active" data-panel="cases">
+      <div class="info-guide">
+        Setiap kali Anda menambah atau mengubah studi kasus di sini, kartu di halaman <strong>/portofolio</strong> otomatis diperbarui.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:68px;">Foto</th>
+              <th>Studi Kasus</th>
+              <th>Kategori &amp; Layanan</th>
+              <th>Galeri</th>
+              <th>Status</th>
+              <th style="text-align:right;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((cs) => (
+              <tr>
+                <td>
+                  <img src={cs.heroImage.startsWith('/') ? cs.heroImage : `/${cs.heroImage}`} alt="" style="width:52px;height:62px;object-fit:cover;border-radius:4px;border:1px solid var(--border);" />
+                </td>
+                <td>
+                  <a href={`/portfolio/${cs.slug}`}><strong>{cs.title}</strong></a>
+                  <div class="muted">{cs.subtitle.slice(0, 95)}{cs.subtitle.length > 95 ? '…' : ''}</div>
+                </td>
+                <td>
+                  <span class="badge badge--cat">{cs.category}</span>
+                  <div class="muted">{cs.service} · {cs.client}</div>
+                </td>
+                <td class="muted">{cs.gallery.length} foto</td>
+                <td><span class={`badge badge--${cs.status}`}>{cs.status === 'published' ? 'Tayang' : 'Konsep'}</span></td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <a class="btn btn--sm btn--primary" href={`/portfolio/${cs.slug}`}>Ubah Studi Kasus</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel="ba">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="muted">Edit perbandingan angka <strong>Before &amp; After</strong> yang tampil di bagian atas halaman <code>/portofolio</code>.</div>
+        <button id="btn-save-ba" type="button" class="btn btn--primary">Simpan Angka Before / After</button>
+      </div>
+      <div id="ba-root"></div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ initialBa: beforeAfter }}>
+    const baList = JSON.parse(JSON.stringify(initialBa || []));
+
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      const k = t.dataset.tab;
+      tabs.forEach((x) => x.classList.toggle('is-active', x === t));
+      panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === k));
+    }));
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderBa() {
+      const root = document.getElementById('ba-root');
+      root.innerHTML = baList.map((c, ci) => `
+        <div class="sec-group" style="margin-bottom:14px;">
+          <div class="sec-group__head"><strong>Studi Perbandingan #${ci + 1}: ${esc(c.title)}</strong></div>
+          <div class="sec-group__body">
+            <div class="grid-2" style="gap:10px;">
+              <div class="field"><label>Judul Perbandingan</label><input class="input ba-top" data-ci="${ci}" data-f="title" value="${esc(c.title)}" /></div>
+              <div class="field"><label>Keterangan Singkat</label><input class="input ba-top" data-ci="${ci}" data-f="subtitle" value="${esc(c.subtitle)}" /></div>
+            </div>
+            <div class="grid-2" style="gap:14px;">
+              ${['before', 'after'].map((side) => `
+                <div style="border:1px solid var(--border-light);padding:10px;border-radius:6px;background:#fcfcfc;">
+                  <strong style="display:block;margin-bottom:8px;">${side === 'before' ? 'Sebelum (Before)' : 'Sesudah (After)'}</strong>
+                  ${c[side].map((m, mi) => `
+                    <div style="display:grid;grid-template-columns:1fr 1fr 0.9fr;gap:6px;margin-bottom:6px;">
+                      <input class="input ba-m" data-ci="${ci}" data-side="${side}" data-mi="${mi}" data-f="label" value="${esc(m.label)}" placeholder="Label" />
+                      <input class="input ba-m" data-ci="${ci}" data-side="${side}" data-mi="${mi}" data-f="value" value="${esc(m.value)}" placeholder="Angka" />
+                      <input class="input ba-m" data-ci="${ci}" data-side="${side}" data-mi="${mi}" data-f="delta" value="${esc(m.delta)}" placeholder="Kenaikan" />
+                    </div>
+                  `).join('')}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.ba-top').forEach((el) => el.addEventListener('input', () => {
+        baList[Number(el.dataset.ci)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.ba-m').forEach((el) => el.addEventListener('input', () => {
+        baList[Number(el.dataset.ci)][el.dataset.side][Number(el.dataset.mi)][el.dataset.f] = el.value;
+      }));
+    }
+
+    document.getElementById('btn-save-ba')?.addEventListener('click', async () => {
+      const res = await fetch('/api/admin/portfolio', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'before-after', beforeAfter: baList }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
+      window.showToast('Angka Sebelum & Sesudah di /portofolio berhasil disimpan!');
+    });
+
+    renderBa();
+  </script>
+</AdminLayout>

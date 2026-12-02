@@ -1,0 +1,203 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canManageUsers, getSessionUser, normalizeRole, ROLE_LABELS } from '../lib/auth';
+import { dbAll } from '../lib/db';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canManageUsers(user)) return Astro.redirect('/');
+
+const users = await dbAll<{ id: string; email: string; name: string; role: string; created_at: string }>(
+  'SELECT id, email, name, role, created_at FROM users ORDER BY created_at ASC',
+);
+---
+<AdminLayout title="Pengguna & Hak Akses (Role)" activeNav="users" user={user}>
+  <button slot="actions" id="btn-open-new-user" type="button" class="btn btn--primary">+ Tambah Pengguna Baru</button>
+
+  <div class="postbox" style="margin-bottom:16px;">
+    <div class="postbox__head"><h2>Panduan Hak Akses (Role)</h2></div>
+    <div class="postbox__body">
+      <div class="grid-3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
+        <div style="padding:10px 12px;background:#f5f7ff;border:1px solid #d5ddff;border-radius:5px;">
+          <span class="badge badge--role-administrator">Administrator</span>
+          <p class="muted" style="margin:6px 0 0;">Akses penuh: kelola semua halaman, artikel, media, akun pengguna, pengaturan brand, API Key, dan publish web.</p>
+        </div>
+        <div style="padding:10px 12px;background:#edfaef;border:1px solid #bce8c5;border-radius:5px;">
+          <span class="badge badge--role-editor">Editor</span>
+          <p class="muted" style="margin:6px 0 0;">Dapat mengedit &amp; mempublikasikan semua halaman, artikel berita, testimoni, FAQ, menu, footer, dan media.</p>
+        </div>
+        <div style="padding:10px 12px;background:#fcf9e8;border:1px solid #ebd082;border-radius:5px;">
+          <span class="badge badge--role-author">Penulis</span>
+          <p class="muted" style="margin:6px 0 0;">Fokus menulis dan mengedit Artikel Berita serta mengunggah gambar ke Media Library.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="postbox">
+    <div class="postbox__head"><h2>Daftar Akun Pengguna ({users.length})</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Lengkap</th>
+            <th>Email Login</th>
+            <th>Role / Hak Akses</th>
+            <th>Terdaftar</th>
+            <th style="text-align:right;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => {
+            const nr = normalizeRole(u.role);
+            return (
+              <tr>
+                <td>
+                  <strong>{u.name}</strong>
+                  {u.id === user.id && <span class="badge badge--cat" style="margin-left:6px;">Anda</span>}
+                </td>
+                <td>{u.email}</td>
+                <td><span class={`badge badge--role-${nr}`}>{ROLE_LABELS[nr]}</span></td>
+                <td class="muted">{u.created_at.slice(0, 10)}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button
+                    type="button"
+                    class="btn btn--sm btn-edit-user"
+                    data-id={u.id}
+                    data-name={u.name}
+                    data-email={u.email}
+                    data-role={nr}
+                  >
+                    Ubah Role / Password
+                  </button>
+                  {u.id !== user.id && (
+                    <button type="button" class="btn btn--sm btn--danger btn-del-user" data-id={u.id} data-email={u.email}>
+                      Hapus
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH PENGGUNA -->
+  <div id="new-user-modal" class="modal-backdrop">
+    <div class="modal">
+      <h2 style="margin:0 0 14px;font-size:17px;">Tambah Akun Pengguna Baru</h2>
+      <form id="new-user-form">
+        <div class="field"><label>Nama Lengkap</label><input class="input" name="name" required placeholder="Contoh: Rina (Tim Konten)" /></div>
+        <div class="field"><label>Email</label><input class="input" name="email" type="email" required placeholder="rina@hancreativemarketing.com" /></div>
+        <div class="field"><label>Password (min. 6 karakter)</label><input class="input" name="password" type="password" minlength="6" required placeholder="••••••••" /></div>
+        <div class="field">
+          <label>Pilih Role</label>
+          <select class="select" name="role">
+            <option value="editor">Editor (Kelola Halaman, Artikel, Media, Testimoni &amp; Menu)</option>
+            <option value="author">Penulis (Tulis &amp; Edit Artikel Berita + Upload Media)</option>
+            <option value="administrator">Administrator (Akses Penuh Termasuk Akun &amp; Sistem)</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn" id="btn-close-new-user">Batal</button>
+          <button type="submit" class="btn btn--primary">Buat Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT PENGGUNA -->
+  <div id="edit-user-modal" class="modal-backdrop">
+    <div class="modal">
+      <h2 style="margin:0 0 14px;font-size:17px;">Ubah Pengguna: <span id="eu-email-lbl"></span></h2>
+      <form id="edit-user-form">
+        <input type="hidden" id="eu-id" />
+        <div class="field"><label>Nama Lengkap</label><input class="input" id="eu-name" required /></div>
+        <div class="field">
+          <label>Role</label>
+          <select class="select" id="eu-role">
+            <option value="administrator">Administrator</option>
+            <option value="editor">Editor</option>
+            <option value="author">Penulis</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Password Baru (kosongkan jika tidak ingin mengganti)</label>
+          <input class="input" id="eu-pass" type="password" minlength="6" placeholder="Isi hanya jika reset password" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn" id="btn-close-edit-user">Batal</button>
+          <button type="submit" class="btn btn--primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script is:inline>
+    const newModal = document.getElementById('new-user-modal');
+    const editModal = document.getElementById('edit-user-modal');
+
+    document.getElementById('btn-open-new-user')?.addEventListener('click', () => newModal.classList.add('is-open'));
+    document.getElementById('btn-close-new-user')?.addEventListener('click', () => newModal.classList.remove('is-open'));
+    document.getElementById('btn-close-edit-user')?.addEventListener('click', () => editModal.classList.remove('is-open'));
+
+    document.getElementById('new-user-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.currentTarget);
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(fd.entries())),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal membuat akun', false);
+      window.showToast('Akun baru berhasil dibuat!');
+      setTimeout(() => location.reload(), 500);
+    });
+
+    document.querySelectorAll('.btn-edit-user').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('eu-id').value = btn.dataset.id;
+        document.getElementById('eu-email-lbl').textContent = btn.dataset.email;
+        document.getElementById('eu-name').value = btn.dataset.name;
+        document.getElementById('eu-role').value = btn.dataset.role;
+        document.getElementById('eu-pass').value = '';
+        editModal.classList.add('is-open');
+      });
+    });
+
+    document.getElementById('edit-user-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/admin/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('eu-id').value,
+          name: document.getElementById('eu-name').value,
+          role: document.getElementById('eu-role').value,
+          password: document.getElementById('eu-pass').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal memperbarui akun', false);
+      window.showToast('Data pengguna diperbarui!');
+      setTimeout(() => location.reload(), 500);
+    });
+
+    document.querySelectorAll('.btn-del-user').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Yakin menghapus akun ' + btn.dataset.email + '?')) return;
+        const res = await fetch('/api/admin/users', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: btn.dataset.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) return window.showToast(data.error || 'Gagal menghapus', false);
+        location.reload();
+      });
+    });
+  </script>
+</AdminLayout>

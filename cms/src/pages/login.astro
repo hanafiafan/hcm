@@ -1,0 +1,83 @@
+---
+import '../styles/admin.css';
+import { getSessionUser } from '../lib/auth';
+
+const user = await getSessionUser(Astro.cookies);
+if (user) {
+  return Astro.redirect('/');
+}
+---
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Masuk — HCM Studio</title>
+  <style>
+    @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+    @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+  </style>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+        <span class="brand__mark" style="width:32px;height:32px;">HCM</span>
+        <div>
+          <h1 style="margin:0;font-size:16px;font-weight:700;">HCM Studio CMS</h1>
+          <div class="muted">cms.hancreativemarketing.com</div>
+        </div>
+      </div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" required autocomplete="username" placeholder="admin@hancreativemarketing.com" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <div id="login-err" style="color:var(--danger);font-size:12px;margin-bottom:12px;display:none;"></div>
+        <button id="login-btn" type="submit" class="btn btn--primary" style="width:100%;padding:9px;">
+          Masuk
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script is:inline>
+    const form = document.getElementById('login-form');
+    const errEl = document.getElementById('login-err');
+    const btn = document.getElementById('login-btn');
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa...';
+
+      const fd = new FormData(form);
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: fd.get('email'),
+            password: fd.get('password'),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Login gagal');
+        location.href = '/';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Masuk';
+      }
+    });
+  </script>
+</body>
+</html>

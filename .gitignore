@@ -5,6 +5,13 @@ dist
 
 ._*
 
+# CMS local runtime & build
+cms/node_modules
+cms/dist
+cms/.astro
+cms/data
+cms/.env
+
 # arsip dan alat lokal (tidak ikut repo)
 _arsip-aset-lama
 _arsip-bitwip

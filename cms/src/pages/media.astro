@@ -1,0 +1,143 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { getSessionUser } from '../lib/auth';
+import { listMediaAssets } from '../lib/media';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const items = listMediaAssets();
+---
+<AdminLayout title="Media Library" activeNav="media" user={user}>
+  <label slot="actions" class="btn btn--primary" style="cursor:pointer;">
+    + Upload Gambar
+    <input id="media-upload-input" type="file" accept="image/*" multiple style="display:none;" />
+  </label>
+
+  <div class="card">
+    <label id="dropzone" class="dropzone" for="media-upload-input">
+      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">Tarik &amp; lepaskan gambar ke sini, atau klik untuk memilih file</div>
+      <div class="muted">Mendukung JPG, PNG, WebP, AVIF, GIF, SVG (maks. 10 MB per file). Bisa pilih banyak file sekaligus.</div>
+    </label>
+
+    <div class="toolbar">
+      <input id="media-search" class="input" style="max-width:280px;" type="search" placeholder="Cari nama file..." />
+      <select id="media-source" class="select" style="max-width:190px;">
+        <option value="">Semua Sumber ({items.length})</option>
+        <option value="upload">Hasil Upload</option>
+        <option value="theme">Aset Bawaan Tema</option>
+      </select>
+      <span id="media-count" class="muted" style="margin-left:auto;">{items.length} file</span>
+    </div>
+
+    <div class="media-grid" id="media-grid">
+      {items.map((item) => {
+        const src = item.source === 'upload' ? item.url : `/${item.url}`;
+        return (
+          <div class="media-tile" data-name={item.name.toLowerCase()} data-source={item.source}>
+            <img src={src} alt={item.name} loading="lazy" class="media-preview-trigger" data-preview-src={src} data-preview-title={item.name} />
+            <div class="media-tile__meta">
+              <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title={item.name}>{item.name}</div>
+              <div class="muted">{Math.max(1, Math.round(item.size / 1024))} KB · {item.source}</div>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button type="button" class="btn btn--sm btn-copy-url" data-url={item.url} style="flex:1;">Salin Path</button>
+                {item.source === 'upload' && (
+                  <button type="button" class="btn btn--sm btn--danger btn-del-media" data-name={item.name}>×</button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="modal-backdrop">
+    <div class="modal modal--wide" style="text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong id="lb-title"></strong>
+        <button id="lb-close" type="button" class="btn btn--sm">Tutup</button>
+      </div>
+      <img id="lb-img" src="" alt="" style="max-width:100%;max-height:70vh;border-radius:10px;background:#f1f5f9;" />
+    </div>
+  </div>
+
+  <script is:inline>
+    const qEl = document.getElementById('media-search');
+    const srcEl = document.getElementById('media-source');
+    const tiles = Array.from(document.querySelectorAll('#media-grid .media-tile'));
+    const cntEl = document.getElementById('media-count');
+
+    function filterMedia() {
+      const q = (qEl.value || '').trim().toLowerCase();
+      const s = srcEl.value;
+      let shown = 0;
+      for (const t of tiles) {
+        const ok = (!q || t.dataset.name.includes(q)) && (!s || t.dataset.source === s);
+        t.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      }
+      cntEl.textContent = shown + ' file';
+    }
+    qEl?.addEventListener('input', filterMedia);
+    srcEl?.addEventListener('change', filterMedia);
+
+    async function uploadFiles(files) {
+      if (!files || files.length === 0) return;
+      let okCount = 0;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) window.showToast(data.error || 'Gagal upload ' + file.name, false);
+        else okCount++;
+      }
+      if (okCount > 0) {
+        window.showToast(okCount + ' gambar berhasil diupload!');
+        setTimeout(() => location.reload(), 500);
+      }
+    }
+
+    document.getElementById('media-upload-input')?.addEventListener('change', (e) => uploadFiles(e.target.files));
+
+    const dz = document.getElementById('dropzone');
+    dz?.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('is-dragover'); });
+    dz?.addEventListener('dragleave', () => dz.classList.remove('is-dragover'));
+    dz?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('is-dragover');
+      uploadFiles(e.dataTransfer?.files);
+    });
+
+    const lb = document.getElementById('lightbox-modal');
+    document.querySelectorAll('.media-preview-trigger').forEach((img) => {
+      img.addEventListener('click', () => {
+        document.getElementById('lb-img').src = img.dataset.previewSrc;
+        document.getElementById('lb-title').textContent = img.dataset.previewTitle;
+        lb.classList.add('is-open');
+      });
+    });
+    document.getElementById('lb-close')?.addEventListener('click', () => lb.classList.remove('is-open'));
+    lb?.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('is-open'); });
+
+    document.querySelectorAll('.btn-copy-url').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(btn.dataset.url);
+        window.showToast('Path disalin: ' + btn.dataset.url);
+      });
+    });
+
+    document.querySelectorAll('.btn-del-media').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Hapus file ' + btn.dataset.name + '?')) return;
+        const res = await fetch('/api/admin/media', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: btn.dataset.name }),
+        });
+        if (res.ok) location.reload();
+      });
+    });
+  </script>
+</AdminLayout>

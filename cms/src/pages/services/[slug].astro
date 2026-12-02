@@ -1,0 +1,210 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canEditPages, getSessionUser } from '../../lib/auth';
+import { dbGet } from '../../lib/db';
+import { extractServicePage } from '../../lib/services';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const slug = Astro.params.slug || '';
+const row = await dbGet<{ slug: string; html_content: string; updated_at: string }>(
+  'SELECT slug, html_content, updated_at FROM pages WHERE slug = ?',
+  [slug],
+);
+if (!row) return Astro.redirect('/services');
+const svc = extractServicePage(row);
+---
+<AdminLayout title={`Ubah Layanan: ${svc.title}`} activeNav="services" user={user}>
+  <a slot="actions" href="/services" class="btn">← Semua Layanan</a>
+  <button slot="actions" id="btn-save-svc" type="button" class="btn btn--primary">Simpan Perubahan Layanan</button>
+
+  <div class="postbox" style="margin-bottom:16px;">
+    <div class="postbox__head"><h2>Bagian Atas Layanan &amp; Video</h2></div>
+    <div class="postbox__body">
+      <div class="grid-2">
+        <div class="field"><label>Judul Layanan</label><input class="input" id="svc-title" value={svc.title} /></div>
+        <div class="field">
+          <label>Video Hero (.mp4)
+            <label style="color:var(--hcm-blue);cursor:pointer;font-weight:700;">
+              + Upload Video Baru
+              <input id="svc-vid-up" type="file" accept="video/mp4,video/webm" style="display:none;" />
+            </label>
+          </label>
+          <input class="input" id="svc-video" value={svc.heroVideo} />
+        </div>
+      </div>
+      <div class="field"><label>Deskripsi Singkat di Bawah Judul</label><textarea class="textarea" id="svc-lead" rows="2">{svc.leadText}</textarea></div>
+      <div class="grid-2">
+        <div class="field"><label>Paragraf Pembuka Penawaran (Kanan Atas)</label><textarea class="textarea" id="svc-chapo" rows="2">{svc.offerChapo}</textarea></div>
+        <div class="field"><label>Paragraf Lanjutan Penawaran</label><textarea class="textarea" id="svc-side" rows="2">{svc.offerSide}</textarea></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="svc-sync-logos" />
+        Sekalian samakan daftar Logo Mitra di halaman layanan ini dengan Logo Mitra Beranda
+      </label>
+    </div>
+  </div>
+
+  <div class="postbox" style="margin-bottom:16px;">
+    <div class="postbox__head"><h2>Daftar Sub-Layanan ({svc.subItems.length})</h2></div>
+    <div class="postbox__body" id="svc-subs-root"></div>
+  </div>
+
+  <div class="postbox">
+    <div class="postbox__head"><h2>Target Hasil yang Dikejar ({svc.outcomes.length})</h2></div>
+    <div class="postbox__body" id="svc-out-root"></div>
+  </div>
+
+  <!-- MEDIA PICKER MODAL -->
+  <div id="svc-media-modal" class="modal-backdrop">
+    <div class="modal modal--wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:17px;">Pilih atau Upload Gambar</h2>
+        <div style="display:flex;gap:8px;">
+          <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+            + Upload Gambar Baru
+            <input id="smm-upload" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button id="smm-close" type="button" class="btn btn--sm">Tutup</button>
+        </div>
+      </div>
+      <div id="smm-grid" class="media-grid"></div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ slug, initialSubs: svc.subItems, initialOutcomes: svc.outcomes }}>
+    const subItems = JSON.parse(JSON.stringify(initialSubs || []));
+    const outcomes = JSON.parse(JSON.stringify(initialOutcomes || []));
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderSubs() {
+      const root = document.getElementById('svc-subs-root');
+      root.innerHTML = subItems.map((it, i) => `
+        <div class="sec-group" style="margin-bottom:10px;">
+          <div class="sec-group__head"><strong>0${i + 1} · ${esc(it.name)}</strong></div>
+          <div class="sec-group__body">
+            <div style="display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:start;">
+              <div style="text-align:center;">
+                <img src="${it.caseImage.startsWith('/') ? it.caseImage : '/' + it.caseImage}" alt="" class="media-thumb" style="width:80px;height:96px;margin-bottom:6px;" />
+                <button type="button" class="btn btn--sm sub-pick" data-i="${i}" style="width:100%;">Foto</button>
+              </div>
+              <div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field"><label>Nama Sub-Layanan</label><input class="input sub-in" data-i="${i}" data-f="name" value="${esc(it.name)}" /></div>
+                  <div class="field"><label>Link Studi Kasus</label><input class="input sub-in" data-i="${i}" data-f="caseHref" value="${esc(it.caseHref)}" /></div>
+                  <div class="field"><label>Nama Proyek Kasus</label><input class="input sub-in" data-i="${i}" data-f="caseClient" value="${esc(it.caseClient)}" /></div>
+                  <div class="field"><label>Kategori Kasus</label><input class="input sub-in" data-i="${i}" data-f="caseLocation" value="${esc(it.caseLocation)}" /></div>
+                </div>
+                <div class="field" style="margin-bottom:0;"><label>Penjelasan Layanan</label><textarea class="textarea sub-in" data-i="${i}" data-f="description" rows="2">${esc(it.description)}</textarea></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.sub-in').forEach((el) => el.addEventListener('input', () => {
+        subItems[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.sub-pick').forEach((b) => b.addEventListener('click', () => openPicker(Number(b.dataset.i))));
+    }
+
+    function renderOutcomes() {
+      const root = document.getElementById('svc-out-root');
+      root.innerHTML = outcomes.map((o, i) => `
+        <div class="grid-2" style="gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border-light);">
+          <div class="field" style="margin-bottom:0;"><label>Judul Hasil #${i + 1}</label><input class="input out-in" data-i="${i}" data-f="title" value="${esc(o.title)}" /></div>
+          <div class="field" style="margin-bottom:0;"><label>Penjelasan</label><input class="input out-in" data-i="${i}" data-f="description" value="${esc(o.description)}" /></div>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.out-in').forEach((el) => el.addEventListener('input', () => {
+        outcomes[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+    }
+
+    document.getElementById('svc-vid-up')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+      document.getElementById('svc-video').value = data.item.url;
+      window.showToast('Video berhasil diupload!');
+    });
+
+    const modal = document.getElementById('svc-media-modal');
+    const grid = document.getElementById('smm-grid');
+    let cachedMedia = [];
+    let activeIdx = null;
+
+    function renderGrid() {
+      grid.innerHTML = cachedMedia.map((m) => `
+        <div class="media-tile" data-url="${m.url}">
+          <img src="${m.url.startsWith('/') ? m.url : '/' + m.url}" alt="${m.name}" loading="lazy" />
+          <div class="media-tile__meta"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</div></div>
+        </div>
+      `).join('');
+      grid.querySelectorAll('.media-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          subItems[activeIdx].caseImage = tile.dataset.url;
+          modal.classList.remove('is-open');
+          renderSubs();
+        });
+      });
+    }
+
+    async function openPicker(idx) {
+      activeIdx = idx;
+      modal.classList.add('is-open');
+      if (cachedMedia.length === 0) {
+        const res = await fetch('/api/admin/media');
+        const data = await res.json();
+        cachedMedia = data.items || [];
+      }
+      renderGrid();
+    }
+    document.getElementById('smm-close')?.addEventListener('click', () => modal.classList.remove('is-open'));
+    document.getElementById('smm-upload')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+      cachedMedia.unshift(data.item);
+      renderGrid();
+    });
+
+    document.getElementById('btn-save-svc')?.addEventListener('click', async () => {
+      const res = await fetch('/api/admin/services', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug,
+          title: document.getElementById('svc-title').value,
+          leadText: document.getElementById('svc-lead').value,
+          heroVideo: document.getElementById('svc-video').value,
+          offerChapo: document.getElementById('svc-chapo').value,
+          offerSide: document.getElementById('svc-side').value,
+          subItems,
+          outcomes,
+          syncLogos: document.getElementById('svc-sync-logos').checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
+      window.showToast('Halaman layanan berhasil disimpan!');
+    });
+
+    renderSubs();
+    renderOutcomes();
+  </script>
+</AdminLayout>

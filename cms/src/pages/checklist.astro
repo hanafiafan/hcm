@@ -1,0 +1,164 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canEditPages, canManageSystem, getSessionUser } from '../lib/auth';
+import { dbAll } from '../lib/db';
+import { extractPartnerLogos, extractTeamMembers, extractTestimonials } from '../lib/structured';
+import { getSiteConfig } from '../lib/tokens';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const pages = await dbAll<{ slug: string; html_content: string }>('SELECT slug, html_content FROM pages');
+const home = pages.find((p) => p.slug === 'index');
+const about = pages.find((p) => p.slug === 'tentang');
+const site = await getSiteConfig();
+const isAdmin = canManageSystem(user);
+
+const logos = home ? extractPartnerLogos(home.html_content) : [];
+const dummyLogosCount = logos.filter((l) => l.src.includes('mitra-') || l.alt.toLowerCase().includes('dummy')).length;
+
+const team = about ? extractTeamMembers(about.html_content) : [];
+const dummyTeamCount = team.filter((m) => m.name.includes('Nama Anggota') || m.photo.includes('tim-')).length;
+
+const testimonials = home ? extractTestimonials(home.html_content) : [];
+const dummyTestiCount = testimonials.filter((t) => t.quote.includes('Contoh testimoni') || t.name.includes('Nama Klien')).length;
+
+const articles = pages.filter((p) => p.slug.startsWith('berita-'));
+const dummyArticlesCount = articles.filter((a) => a.html_content.includes('kosong-1x1.jpg')).length;
+
+const cases = pages.filter((p) => p.slug.startsWith('kasus-'));
+const dummyCasesCount = cases.filter((c) => c.html_content.includes('Nama brand menyusul')).length;
+
+const hasDefaultShowreel = home ? home.html_content.includes('showreel-hcm.mp4') : false;
+const hasGtm = Boolean(site.gtmId && site.gtmId.trim());
+
+const items = [
+  {
+    title: '1. Logo Mitra / Brand Klien di Beranda',
+    desc: dummyLogosCount > 0 ? `Masih ada ${dummyLogosCount} dari ${logos.length} logo contoh (mitra-01..13.svg).` : 'Semua logo mitra sudah diganti dengan logo asli.',
+    done: dummyLogosCount === 0,
+    href: '/structured?tab=logos',
+    cta: 'Ganti Logo Mitra →',
+  },
+  {
+    title: '2. Foto, Nama & Jabatan Tim HCM (/tentang)',
+    desc: dummyTeamCount > 0 ? `Masih ada ${dummyTeamCount} dari ${team.length} kartu tim placeholder ("Nama Anggota").` : 'Semua kartu tim sudah diisi data asli.',
+    done: dummyTeamCount === 0,
+    href: '/structured?tab=team',
+    cta: 'Edit Kartu Tim →',
+  },
+  {
+    title: '3. Testimoni Klien di Beranda',
+    desc: dummyTestiCount > 0 ? `Masih ada ${dummyTestiCount} testimoni contoh ("Contoh testimoni").` : 'Semua testimoni sudah diisi cerita klien asli.',
+    done: dummyTestiCount === 0,
+    href: '/structured?tab=testimonials',
+    cta: 'Edit Testimoni →',
+  },
+  {
+    title: '4. Foto & Isi Artikel Berita',
+    desc: dummyArticlesCount > 0 ? `Ada ${dummyArticlesCount} artikel yang masih memakai gambar kosong (kosong-1x1.jpg).` : 'Semua artikel berita sudah memiliki gambar & konten asli.',
+    done: dummyArticlesCount === 0,
+    href: '/articles',
+    cta: 'Kelola Artikel →',
+  },
+  {
+    title: '5. Detail Nama Klien di Studi Kasus Portofolio',
+    desc: dummyCasesCount > 0 ? `Ada ${dummyCasesCount} studi kasus yang masih bertuliskan "Nama brand menyusul".` : 'Semua studi kasus sudah lengkap.',
+    done: dummyCasesCount === 0,
+    href: '/portfolio',
+    cta: 'Kelola Studi Kasus →',
+  },
+  {
+    title: '6. Video Showreel & Teks Hero Beranda',
+    desc: hasDefaultShowreel ? 'Video showreel masih memakai file bawaan template (showreel-hcm.mp4).' : 'Video showreel sudah diganti.',
+    done: !hasDefaultShowreel,
+    href: '/home-hero',
+    cta: 'Ganti Video Showreel →',
+  },
+];
+
+const doneTotal = items.filter((x) => x.done).length + (hasGtm ? 1 : 0);
+const totalChecks = items.length + 1;
+const pct = Math.round((doneTotal / totalChecks) * 100);
+---
+<AdminLayout title="Checklist Konten Contoh (Sebelum Tayang Penuh)" activeNav="checklist" user={user}>
+  <div class="info-guide">
+    Halaman ini merangkum bagian website yang masih berisi <strong>data/foto contoh (dummy)</strong> agar Anda bisa menggantinya satu per satu dengan cepat.
+  </div>
+
+  <div class="postbox" style="margin-bottom:16px;">
+    <div class="postbox__head">
+      <h2>Kesiapan Konten Asli: {doneTotal} dari {totalChecks} bagian selesai ({pct}%)</h2>
+    </div>
+    <div class="postbox__body">
+      <div style="height:10px;background:#e7e8ea;border-radius:99px;overflow:hidden;">
+        <div style={`height:100%;width:${pct}%;background:var(--hcm-blue);transition:width .25s;`}></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="postbox" style="margin-bottom:16px;">
+    <div class="postbox__head"><h2>Daftar Konten yang Perlu Dilengkapi</h2></div>
+    <div class="postbox__body" style="padding:0;">
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            {items.map((it) => (
+              <tr>
+                <td style="width:120px;">
+                  {it.done ? (
+                    <span class="badge badge--published">Sudah Siap</span>
+                  ) : (
+                    <span class="badge badge--draft">Masih Contoh</span>
+                  )}
+                </td>
+                <td>
+                  <strong style="font-size:14px;">{it.title}</strong>
+                  <div class="muted">{it.desc}</div>
+                </td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <a href={it.href} class="btn btn--primary">{it.cta}</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE TAG MANAGER (GTM ID) -->
+  <div class="postbox">
+    <div class="postbox__head">
+      <h2>7. ID Google Tag Manager (Pelacakan Pengunjung)</h2>
+      {hasGtm ? <span class="badge badge--published">Terpasang: {site.gtmId}</span> : <span class="badge badge--draft">Belum Diisi</span>}
+    </div>
+    <div class="postbox__body">
+      <p class="muted" style="margin-top:0;">Masukkan ID Google Tag Manager (contoh: <code>GTM-XXXXXXX</code>) jika sudah ada agar langsung aktif di website.</p>
+      {isAdmin ? (
+        <div style="display:flex;gap:10px;max-width:480px;flex-wrap:wrap;">
+          <input class="input" id="chk-gtm" value={site.gtmId || ''} placeholder="GTM-XXXXXXX" style="flex:1;" />
+          <button id="btn-save-gtm" type="button" class="btn btn--primary">Simpan GTM ID</button>
+        </div>
+      ) : (
+        <p class="muted">Hubungi Administrator untuk mengatur GTM ID.</p>
+      )}
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ site }}>
+    document.getElementById('btn-save-gtm')?.addEventListener('click', async () => {
+      const nextGtm = document.getElementById('chk-gtm').value.trim();
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site: { ...site, gtmId: nextGtm } }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan GTM ID', false);
+      window.showToast('GTM ID berhasil disimpan!');
+      setTimeout(() => location.reload(), 500);
+    });
+  </script>
+</AdminLayout>

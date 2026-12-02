@@ -1,0 +1,133 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canEditPages, getSessionUser } from '../lib/auth';
+import { dbAll } from '../lib/db';
+import type { LeadRow } from './api/admin/leads';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const leads = await dbAll<LeadRow>('SELECT * FROM leads ORDER BY created_at DESC');
+const newCount = leads.filter((l) => l.status === 'baru').length;
+---
+<AdminLayout title="Kotak Masuk Leads (Formulir Kontak & Bedah Brand)" activeNav="leads" user={user}>
+  <a slot="actions" href="/api/admin/leads?format=csv" class="btn">↓ Ekspor CSV / Excel</a>
+
+  <div class="info-guide">
+    Semua calon klien yang mengisi formulir <strong>Kontak</strong> atau <strong>Bedah Brand</strong> di website otomatis masuk ke sini agar tim sales Anda bisa memantau status tindak lanjutnya.
+  </div>
+
+  <div class="postbox">
+    <div class="postbox__head">
+      <h2>Daftar Leads ({leads.length} total · {newCount} baru)</h2>
+      <input id="lead-search" class="input" style="width:240px;" type="search" placeholder="Cari nama, brand, pesan..." />
+    </div>
+    <div class="postbox__body">
+      <div class="cat-tabs" id="lead-tabs">
+        <button type="button" class="cat-tab is-active" data-st="">Semua ({leads.length})</button>
+        <button type="button" class="cat-tab" data-st="baru">Baru ({newCount})</button>
+        <button type="button" class="cat-tab" data-st="dihubungi">Sudah Dihubungi</button>
+        <button type="button" class="cat-tab" data-st="closing">Closing</button>
+        <button type="button" class="cat-tab" data-st="arsip">Arsip</button>
+      </div>
+
+      {leads.length === 0 ? (
+        <p class="muted" style="margin:12px 0 0;">Belum ada pesan masuk dari formulir website.</p>
+      ) : (
+        <div class="table-wrap">
+          <table id="leads-table">
+            <thead>
+              <tr>
+                <th>Calon Klien &amp; Brand</th>
+                <th>Layanan &amp; Pesan</th>
+                <th>Sumber</th>
+                <th>Status &amp; Catatan Tim</th>
+                <th style="text-align:right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {leads.map((l) => (
+                <tr data-status={l.status} data-search={`${l.name} ${l.brand} ${l.services} ${l.message}`.toLowerCase()}>
+                  <td>
+                    <strong>{l.name}</strong>
+                    <div class="muted">{l.brand || '-'} {l.contact ? `· ${l.contact}` : ''}</div>
+                    <div class="muted">{l.created_at.slice(0, 16).replace('T', ' ')}</div>
+                  </td>
+                  <td style="max-width:340px;">
+                    {l.services && <div style="margin-bottom:4px;"><span class="badge badge--cat">{l.services}</span></div>}
+                    <div style="font-size:13px;">{l.message}</div>
+                  </td>
+                  <td><code>/{l.source_page}</code></td>
+                  <td style="min-width:220px;">
+                    <select class="select lead-status" data-id={l.id} style="margin-bottom:6px;">
+                      <option value="baru" selected={l.status === 'baru'}>Baru</option>
+                      <option value="dihubungi" selected={l.status === 'dihubungi'}>Sudah Dihubungi</option>
+                      <option value="closing" selected={l.status === 'closing'}>Closing</option>
+                      <option value="arsip" selected={l.status === 'arsip'}>Arsip</option>
+                    </select>
+                    <input class="input lead-notes" data-id={l.id} value={l.notes} placeholder="Catatan follow-up..." />
+                  </td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    <button type="button" class="btn btn--sm btn--primary btn-save-lead" data-id={l.id}>Simpan</button>
+                    <button type="button" class="btn btn--sm btn--danger btn-del-lead" data-id={l.id}>Hapus</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  </div>
+
+  <script is:inline>
+    const lTabs = Array.from(document.querySelectorAll('#lead-tabs .cat-tab'));
+    const lSearch = document.getElementById('lead-search');
+    const lRows = Array.from(document.querySelectorAll('#leads-table tbody tr'));
+    let activeSt = '';
+
+    function filterLeads() {
+      const q = (lSearch.value || '').trim().toLowerCase();
+      lRows.forEach((r) => {
+        const okSt = !activeSt || r.dataset.status === activeSt;
+        const okQ = !q || r.dataset.search.includes(q);
+        r.style.display = okSt && okQ ? '' : 'none';
+      });
+    }
+
+    lTabs.forEach((t) => t.addEventListener('click', () => {
+      activeSt = t.dataset.st || '';
+      lTabs.forEach((x) => x.classList.toggle('is-active', x === t));
+      filterLeads();
+    }));
+    lSearch?.addEventListener('input', filterLeads);
+
+    document.querySelectorAll('.btn-save-lead').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const status = document.querySelector(`.lead-status[data-id="${id}"]`).value;
+        const notes = document.querySelector(`.lead-notes[data-id="${id}"]`).value;
+        const res = await fetch('/api/admin/leads', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, status, notes }),
+        });
+        if (!res.ok) return window.showToast('Gagal menyimpan status lead', false);
+        window.showToast('Status lead diperbarui!');
+      });
+    });
+
+    document.querySelectorAll('.btn-del-lead').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Hapus data lead ini?')) return;
+        const res = await fetch('/api/admin/leads', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: btn.dataset.id }),
+        });
+        if (res.ok) location.reload();
+      });
+    });
+  </script>
+</AdminLayout>

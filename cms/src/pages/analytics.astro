@@ -1,0 +1,762 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { fetchExternalInsights, queryAnalyticsReport } from '../lib/analytics';
+import { canEditPages, canManageSystem, getSessionUser } from '../lib/auth';
+import { getPluginsConfig } from '../lib/plugins';
+import { getSiteConfig } from '../lib/tokens';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const isAdmin = canManageSystem(user);
+const daysParam = Number(Astro.url.searchParams.get('days') || '7');
+const days = daysParam === 30 ? 30 : daysParam === 90 ? 90 : 7;
+
+const [plugins, site, report] = await Promise.all([
+  getPluginsConfig(),
+  getSiteConfig(),
+  queryAnalyticsReport(days),
+]);
+
+const external = await fetchExternalInsights(plugins, site, days);
+
+const maxViews = Math.max(1, ...report.dailySeries.map((d) => d.pageviews));
+const chartW = 720;
+const chartH = 210;
+const padL = 36;
+const padR = 14;
+const padT = 18;
+const padB = 28;
+const plotW = chartW - padL - padR;
+const plotH = chartH - padT - padB;
+
+const seriesLen = Math.max(1, report.dailySeries.length);
+const stepX = seriesLen > 1 ? plotW / (seriesLen - 1) : plotW;
+
+const viewPts = report.dailySeries.map((d, i) => {
+  const x = padL + (seriesLen > 1 ? i * stepX : plotW / 2);
+  const y = padT + plotH - (d.pageviews / maxViews) * plotH;
+  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...d };
+});
+
+const convMax = Math.max(1, maxViews);
+const convPts = report.dailySeries.map((d, i) => {
+  const x = padL + (seriesLen > 1 ? i * stepX : plotW / 2);
+  const y = padT + plotH - (d.conversions / convMax) * plotH;
+  return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...d };
+});
+
+const areaPath =
+  viewPts.length > 0
+    ? `M ${viewPts[0].x} ${padT + plotH} ` +
+      viewPts.map((p) => `L ${p.x} ${p.y}`).join(' ') +
+      ` L ${viewPts[viewPts.length - 1].x} ${padT + plotH} Z`
+    : '';
+const linePath = viewPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+const convPath = convPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+
+const maxSource = Math.max(1, ...report.sources.map((s) => s.visits));
+const maxBrowser = Math.max(1, ...report.browsers.map((b) => b.count));
+
+const eventLabels: Record<string, { label: string; color: string }> = {
+  pageview: { label: 'Buka Halaman', color: 'var(--hcm-cobalt)' },
+  wa_click: { label: 'Klik WhatsApp', color: 'var(--ok)' },
+  cta_click: { label: 'Klik Tombol CTA', color: '#6b4dff' },
+  form_submit: { label: 'Kirim Formulir', color: 'var(--hcm-pink)' },
+};
+
+const connectedCount = [
+  external.ga4.configured,
+  external.meta.configured,
+  external.tiktok.configured,
+  external.clarity.configured,
+  external.googleAds.configured,
+  external.gtm.configured,
+].filter(Boolean).length;
+
+function formatShortDate(iso: string): string {
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}`;
+}
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+---
+<AdminLayout title="Analitik, Pixel & Laporan Trafik" activeNav="analytics" user={user}>
+  <Fragment slot="actions">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <div class="an-period">
+        <a href="/analytics?days=7" class={`btn btn--sm ${days === 7 ? 'btn--primary' : ''}`}>7 Hari</a>
+        <a href="/analytics?days=30" class={`btn btn--sm ${days === 30 ? 'btn--primary' : ''}`}>30 Hari</a>
+        <a href="/analytics?days=90" class={`btn btn--sm ${days === 90 ? 'btn--primary' : ''}`}>90 Hari</a>
+      </div>
+      {isAdmin && (
+        <button type="button" id="btn-open-connect" class="btn btn--primary">
+          Hubungkan Akun &amp; Pixel ({connectedCount}/6)
+        </button>
+      )}
+    </div>
+  </Fragment>
+
+  <div class="info-guide">
+    <strong>Pantau Pengunjung &amp; Performa Iklan di Satu Tempat:</strong> Pelacak bawaan CMS otomatis merekam kunjungan, klik WhatsApp, klik tombol CTA, dan pengisian formulir dari website Anda. Masukkan juga <strong>ID Google Analytics, Meta/Facebook Pixel, TikTok Pixel, Clarity, Google Ads, atau GTM</strong> melalui tombol <em>Hubungkan Akun &amp; Pixel</em> — sinyal konversi otomatis terkirim dan ringkasannya tampil di bawah.
+  </div>
+
+  <!-- PLATFORM INTEGRATIONS STATUS -->
+  <div class="postbox" style="margin-bottom:18px;">
+    <div class="postbox__head">
+      <h2>Status Integrasi Platform Analitik &amp; Pixel ({connectedCount} dari 6 Aktif)</h2>
+      {isAdmin && (
+        <button type="button" class="btn btn--sm" id="btn-open-connect-2">Kelola ID &amp; Token API</button>
+      )}
+    </div>
+    <div class="postbox__body">
+      <div class="an-platforms">
+        <!-- GA4 -->
+        <div class={`an-plat ${external.ga4.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#f9ab00;"></span>
+              <div>
+                <strong>Google Analytics 4 (GA4)</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.ga4.measurementId ? <code>{external.ga4.measurementId}</code> : 'Belum diisi ID (G-XXXX)'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.ga4.connected ? 'badge--published' : external.ga4.configured ? 'badge--draft' : ''}`}>
+              {external.ga4.connected ? 'API Terhubung' : external.ga4.configured ? 'Pixel Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          {external.ga4.metrics ? (
+            <div class="an-plat__metrics">
+              <div><span>Pengguna Aktif GA4</span><strong>{external.ga4.metrics.activeUsers}</strong></div>
+              <div><span>Sesi GA4</span><strong>{external.ga4.metrics.sessions}</strong></div>
+              <div><span>Tampilan GA4</span><strong>{external.ga4.metrics.screenPageViews}</strong></div>
+            </div>
+          ) : (
+            <p class="muted" style="margin:8px 0 0;font-size:12px;">
+              {external.ga4.error
+                ? `Koneksi API GA4: ${external.ga4.error}`
+                : external.ga4.configured
+                  ? 'Skrip GA4 aktif di website. Tambahkan Property ID & JSON Service Account jika ingin menarik angka langsung dari Google.'
+                  : 'Masukkan Measurement ID (G-XXXXXXXX) agar data otomatis dikirim ke akun Google Analytics Anda.'}
+            </p>
+          )}
+        </div>
+
+        <!-- META PIXEL -->
+        <div class={`an-plat ${external.meta.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#1877f2;"></span>
+              <div>
+                <strong>Meta / Facebook &amp; IG Pixel</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.meta.pixelId ? <code>{external.meta.pixelId}</code> : 'Belum diisi Pixel ID'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.meta.connected ? 'badge--published' : external.meta.configured ? 'badge--draft' : ''}`}>
+              {external.meta.connected ? 'CAPI + Graph Aktif' : external.meta.configured ? 'Pixel Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          {external.meta.connected ? (
+            <div class="an-plat__metrics">
+              <div><span>Nama Pixel</span><strong>{external.meta.pixelName || 'Meta Pixel'}</strong></div>
+              <div><span>CAPI Server</span><strong>Otomatis Aktif</strong></div>
+              <div><span>Terakhir Aktif</span><strong>{external.meta.lastFiredTime ? formatDateTime(external.meta.lastFiredTime) : 'Siap'}</strong></div>
+            </div>
+          ) : (
+            <p class="muted" style="margin:8px 0 0;font-size:12px;">
+              {external.meta.error
+                ? `Graph API Meta: ${external.meta.error}`
+                : external.meta.configured
+                  ? 'Melacak PageView, Contact (WA), dan Lead ke Facebook Ads Manager. Tambahkan Token CAPI untuk verifikasi server-side.'
+                  : 'Masukkan Meta Pixel ID (15-16 digit angka) dari Meta Events Manager.'}
+            </p>
+          )}
+        </div>
+
+        <!-- TIKTOK PIXEL -->
+        <div class={`an-plat ${external.tiktok.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#111111;"></span>
+              <div>
+                <strong>TikTok Pixel &amp; Events API</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.tiktok.pixelId ? <code>{external.tiktok.pixelId}</code> : 'Belum diisi Pixel ID'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.tiktok.capiReady ? 'badge--published' : external.tiktok.configured ? 'badge--draft' : ''}`}>
+              {external.tiktok.capiReady ? 'Pixel + CAPI Aktif' : external.tiktok.configured ? 'Pixel Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;">
+            {external.tiktok.capiReady
+              ? 'Skrip browser & pengiriman server-side Events API saat calon klien mengisi formulir aktif.'
+              : external.tiktok.configured
+                ? 'Otomatis mengirim event PageView, Contact (klik WA), dan SubmitForm ke TikTok Ads Manager.'
+                : 'Masukkan TikTok Pixel Code dari TikTok Ads Manager agar konversi iklan tercatat.'}
+          </p>
+        </div>
+
+        <!-- CLARITY -->
+        <div class={`an-plat ${external.clarity.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#0078d4;"></span>
+              <div>
+                <strong>Microsoft Clarity (Heatmap)</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.clarity.projectId ? <code>{external.clarity.projectId}</code> : 'Belum diisi Project ID'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.clarity.configured ? 'badge--published' : ''}`}>
+              {external.clarity.configured ? 'Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;">
+            {external.clarity.configured
+              ? 'Merekam peta klik (heatmap) & rekaman layar pengunjung website secara gratis.'
+              : 'Gratis selamanya — masukkan Clarity Project ID untuk melihat di mana pengunjung sering mengklik.'}
+          </p>
+        </div>
+
+        <!-- GOOGLE ADS -->
+        <div class={`an-plat ${external.googleAds.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#34a853;"></span>
+              <div>
+                <strong>Google Ads Tag</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.googleAds.adsId ? <code>{external.googleAds.adsId}</code> : 'Belum diisi AW-ID'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.googleAds.configured ? 'badge--published' : ''}`}>
+              {external.googleAds.configured ? 'Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;">
+            {external.googleAds.configured
+              ? 'Remarketing dan konversi Google Search/Display siap ditautkan.'
+              : 'Masukkan ID Google Ads (AW-XXXXXXXXX) jika sedang menjalankan kampanye Google Ads.'}
+          </p>
+        </div>
+
+        <!-- GTM -->
+        <div class={`an-plat ${external.gtm.configured ? 'is-on' : ''}`}>
+          <div class="an-plat__top">
+            <div class="an-plat__brand">
+              <span class="an-plat__dot" style="background:#4285f4;"></span>
+              <div>
+                <strong>Google Tag Manager (GTM)</strong>
+                <div class="muted" style="font-size:12px;">
+                  {external.gtm.gtmId ? <code>{external.gtm.gtmId}</code> : 'Belum diisi GTM-ID'}
+                </div>
+              </div>
+            </div>
+            <span class={`badge ${external.gtm.configured ? 'badge--published' : ''}`}>
+              {external.gtm.configured ? 'Aktif' : 'Belum Aktif'}
+            </span>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;">
+            {external.gtm.configured
+              ? 'Container GTM terpasang bersama consent banner di website utama.'
+              : 'Opsional: masukkan GTM-XXXXXXX jika ingin mengelola tag tambahan lewat Google Tag Manager.'}
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRST-PARTY KPIs -->
+  <div class="an-kpis">
+    <div class="an-kpi">
+      <div class="an-kpi__lbl">Total Kunjungan ({days} Hari)</div>
+      <div class="an-kpi__val">{report.summary.totalPageviews.toLocaleString('id-ID')}</div>
+      <div class="an-kpi__sub">Halaman dibuka pengunjung</div>
+    </div>
+    <div class="an-kpi">
+      <div class="an-kpi__lbl">Pengunjung Unik</div>
+      <div class="an-kpi__val">{report.summary.uniqueVisitors.toLocaleString('id-ID')}</div>
+      <div class="an-kpi__sub">Perangkat/sesi berbeda</div>
+    </div>
+    <div class="an-kpi">
+      <div class="an-kpi__lbl">Klik WhatsApp &amp; CTA</div>
+      <div class="an-kpi__val" style="color:var(--ok);">
+        {(report.summary.waClicks + report.summary.ctaClicks).toLocaleString('id-ID')}
+      </div>
+      <div class="an-kpi__sub">{report.summary.waClicks} WA · {report.summary.ctaClicks} tombol CTA</div>
+    </div>
+    <div class="an-kpi">
+      <div class="an-kpi__lbl">Formulir &amp; Leads Masuk</div>
+      <div class="an-kpi__val" style="color:var(--hcm-pink);">
+        {report.summary.formSubmits.toLocaleString('id-ID')}
+      </div>
+      <div class="an-kpi__sub">{report.summary.leadsInInbox} pesan baru di Kotak Masuk</div>
+    </div>
+    <div class="an-kpi">
+      <div class="an-kpi__lbl">Rasio Konversi</div>
+      <div class="an-kpi__val" style="color:var(--hcm-cobalt);">{report.summary.conversionRate}%</div>
+      <div class="an-kpi__sub">Persentase kunjungan jadi klik/lead</div>
+    </div>
+  </div>
+
+  <!-- TREND CHART -->
+  <div class="postbox" style="margin-bottom:18px;">
+    <div class="postbox__head">
+      <h2>Grafik Kunjungan &amp; Konversi Harian ({days} Hari Terakhir)</h2>
+      <div style="display:flex;gap:14px;align-items:center;font-size:12px;">
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <span style="width:10px;height:10px;border-radius:3px;background:var(--hcm-cobalt);display:inline-block;"></span>
+          Kunjungan Halaman
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <span style="width:10px;height:10px;border-radius:3px;background:var(--hcm-pink);display:inline-block;"></span>
+          Konversi (Klik WA / CTA / Form)
+        </span>
+      </div>
+    </div>
+    <div class="postbox__body">
+      <div class="an-chart-wrap">
+        <svg viewBox={`0 0 ${chartW} ${chartH}`} class="an-svg" role="img" aria-label="Grafik kunjungan harian">
+          <defs>
+            <linearGradient id="anAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#19448e" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#19448e" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          {[0, 0.25, 0.5, 0.75, 1].map((r) => {
+            const y = padT + plotH * (1 - r);
+            const val = Math.round(maxViews * r);
+            return (
+              <g>
+                <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#e7eaee" stroke-dasharray="3 3" />
+                <text x={padL - 6} y={y + 4} text-anchor="end" font-size="10" fill="#7a828c">{val}</text>
+              </g>
+            );
+          })}
+          {areaPath && <path d={areaPath} fill="url(#anAreaGrad)" />}
+          {linePath && <path d={linePath} fill="none" stroke="#19448e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />}
+          {convPath && <path d={convPath} fill="none" stroke="#d63384" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />}
+          {viewPts.map((p, idx) => {
+            const showLbl = seriesLen <= 10 || idx === 0 || idx === seriesLen - 1 || idx % Math.ceil(seriesLen / 7) === 0;
+            return (
+              <g>
+                <circle cx={p.x} cy={p.y} r="3.5" fill="#19448e" stroke="#fff" stroke-width="1.5">
+                  <title>{`${p.date}: ${p.pageviews} kunjungan, ${p.conversions} konversi`}</title>
+                </circle>
+                {showLbl && (
+                  <text x={p.x} y={chartH - 8} text-anchor="middle" font-size="10" fill="#646970">
+                    {formatShortDate(p.date)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      {report.summary.totalPageviews === 0 && (
+        <div class="notice" style="margin-top:12px;">
+          Belum ada rekaman kunjungan pada periode {days} hari ini. Kunjungi halaman website utama atau klik <strong>Simulasi Data Uji Coba</strong> di kanan bawah halaman ini untuk melihat pratinjau grafik penuh.
+        </div>
+      )}
+    </div>
+  </div>
+
+  <!-- 2-COLUMN BREAKDOWN -->
+  <div class="wp-dash-grid">
+    <!-- LEFT -->
+    <div>
+      <!-- TOP PAGES -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Halaman Paling Sering Dikunjungi</h2>
+          <span class="muted" style="font-size:12px;">{report.topPages.length} halaman tercatat</span>
+        </div>
+        {report.topPages.length === 0 ? (
+          <div class="postbox__body"><p class="muted" style="margin:0;">Belum ada data kunjungan halaman.</p></div>
+        ) : (
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Halaman</th>
+                  <th>Kunjungan</th>
+                  <th>Konversi</th>
+                  <th>Rasio</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.topPages.map((pg) => (
+                  <tr>
+                    <td><code>{pg.path}</code></td>
+                    <td><strong>{pg.views}</strong></td>
+                    <td>{pg.conversions}</td>
+                    <td><span class="badge badge--published">{pg.rate}%</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <!-- RECENT EVENTS -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Aktivitas Pengunjung Terakhir (Real-time)</h2>
+          <span class="muted" style="font-size:12px;">20 aktivitas terbaru</span>
+        </div>
+        {report.recentEvents.length === 0 ? (
+          <div class="postbox__body"><p class="muted" style="margin:0;">Belum ada aktivitas pengunjung yang masuk.</p></div>
+        ) : (
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aktivitas</th>
+                  <th>Halaman</th>
+                  <th>Sumber / Perangkat</th>
+                  <th>Waktu</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.recentEvents.map((ev) => {
+                  const meta = eventLabels[ev.event_type] || { label: ev.event_type, color: '#555' };
+                  return (
+                    <tr>
+                      <td>
+                        <span style={`display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;background:${meta.color};`}>
+                          {meta.label}
+                        </span>
+                      </td>
+                      <td><code>{ev.path}</code></td>
+                      <td class="muted" style="font-size:12px;">
+                        {ev.utm_source || ev.referrer || 'Langsung'} · {ev.device}/{ev.browser}
+                      </td>
+                      <td class="muted" style="font-size:12px;white-space:nowrap;">{formatDateTime(ev.created_at)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <!-- TRAFFIC SOURCES -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Sumber Kedatangan Pengunjung</h2>
+          <span class="muted" style="font-size:12px;">UTM &amp; Referrer</span>
+        </div>
+        <div class="postbox__body">
+          {report.sources.length === 0 ? (
+            <p class="muted" style="margin:0;">Belum ada data sumber kunjungan.</p>
+          ) : (
+            <div class="an-bars">
+              {report.sources.map((src) => {
+                const w = Math.max(6, Math.round((src.visits / maxSource) * 100));
+                return (
+                  <div class="an-bar-row">
+                    <div class="an-bar-row__meta">
+                      <strong>{src.source}</strong>
+                      <span class="muted">{src.visits} kunjungan · {src.conversions} konversi</span>
+                    </div>
+                    <div class="an-bar-track">
+                      <div class="an-bar-fill" style={`width:${w}%;`}></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <!-- DEVICES & BROWSERS -->
+      <div class="postbox">
+        <div class="postbox__head">
+          <h2>Perangkat &amp; Browser Pengunjung</h2>
+        </div>
+        <div class="postbox__body">
+          {report.devices.length === 0 ? (
+            <p class="muted" style="margin:0;">Belum ada data perangkat.</p>
+          ) : (
+            <>
+              <div class="an-devices">
+                {report.devices.map((d) => (
+                  <div class="an-device-box">
+                    <div class="muted" style="font-size:12px;">{d.device}</div>
+                    <div style="font-size:20px;font-weight:700;">{d.pct}%</div>
+                    <div class="muted" style="font-size:11px;">{d.count} kejadian</div>
+                  </div>
+                ))}
+              </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+              <div class="an-bars">
+                {report.browsers.map((b) => {
+                  const w = Math.max(8, Math.round((b.count / maxBrowser) * 100));
+                  return (
+                    <div class="an-bar-row">
+                      <div class="an-bar-row__meta">
+                        <span>{b.browser}</span>
+                        <span class="muted">{b.count}</span>
+                      </div>
+                      <div class="an-bar-track">
+                        <div class="an-bar-fill" style={`width:${w}%;background:#3c434a;`}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <!-- TEST & TOOLS BOX -->
+      {isAdmin && (
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Alat Uji &amp; Pemeliharaan Data</h2>
+          </div>
+          <div class="postbox__body">
+            <p class="muted" style="margin:0 0 12px;font-size:13px;">
+              Ingin melihat bentuk grafik sebelum iklan dijalankan? Isi contoh kunjungan uji coba lalu hapus kapan saja saat sudah siap rilis.
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-sim" class="btn btn--sm">Simulasi Data Uji Coba</button>
+              <button type="button" id="btn-clear-an" class="btn btn--sm btn--danger">Reset Data Analitik</button>
+              <a href="/plugins" class="btn btn--sm">Pengaturan Plugin Lengkap</a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+
+  <!-- CONNECT MODAL -->
+  {isAdmin && (
+    <div id="connect-modal" class="an-modal" hidden>
+      <div class="an-modal__backdrop" data-close="1"></div>
+      <div class="an-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="an-modal-title">
+        <div class="an-modal__head">
+          <h2 id="an-modal-title" style="margin:0;font-size:17px;">Hubungkan Google Analytics, Meta Pixel &amp; TikTok Pixel</h2>
+          <button type="button" class="btn btn--sm" data-close="1">Tutup</button>
+        </div>
+        <div class="an-modal__body">
+          <div class="info-guide" style="margin-bottom:14px;">
+            <strong>Cukup isi ID yang Anda miliki.</strong> ID saja sudah cukup untuk merekam trafik ke platform masing-masing. Token API bersifat <em>opsional</em> — isi hanya jika ingin menarik angka laporan Google/Meta langsung ke dashboard ini atau mengirim konversi server-side (CAPI).
+          </div>
+
+          <h3 style="margin:0 0 10px;font-size:14px;">1. Google Analytics 4, Google Ads &amp; GTM</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="m-ga4">ID Google Analytics 4 (Measurement ID)</label>
+              <input class="input" id="m-ga4" value={plugins.tracking.ga4Id} placeholder="Contoh: G-XXXXXXXXXX" />
+            </div>
+            <div class="field">
+              <label for="m-gtm">ID Google Tag Manager (Opsional)</label>
+              <input class="input" id="m-gtm" value={site.gtmId || ''} placeholder="Contoh: GTM-XXXXXXX" />
+            </div>
+            <div class="field">
+              <label for="m-gads">ID Google Ads (Opsional)</label>
+              <input class="input" id="m-gads" value={plugins.tracking.googleAdsId || ''} placeholder="Contoh: AW-123456789" />
+            </div>
+            <div class="field">
+              <label for="m-clarity">ID Microsoft Clarity (Heatmap Gratis)</label>
+              <input class="input" id="m-clarity" value={plugins.tracking.clarityId || ''} placeholder="Contoh: m9abc123xy" />
+            </div>
+          </div>
+
+          <details style="margin:4px 0 16px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
+            <summary style="cursor:pointer;font-weight:600;font-size:13px;">Lanjutan: Tarik Angka Laporan Langsung dari GA4 Data API (Opsional)</summary>
+            <div class="grid-2" style="margin-top:10px;">
+              <div class="field">
+                <label for="m-ga4-prop">GA4 Property ID (Angka)</label>
+                <input class="input" id="m-ga4-prop" value={plugins.tracking.ga4PropertyId || ''} placeholder="Contoh: 412345678" />
+                <div class="muted" style="font-size:11px;margin-top:3px;">Lihat di GA4 → Admin → Property Details.</div>
+              </div>
+              <div class="field">
+                <label for="m-gsc">Verifikasi Google Search Console</label>
+                <input class="input" id="m-gsc" value={plugins.tracking.googleVerification} placeholder="Kode meta verification" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="m-ga4-sa">JSON Service Account Google (Opsional)</label>
+              <textarea class="input" id="m-ga4-sa" rows="3" placeholder='Tempel isi file .json Service Account Google Cloud yang sudah diberi akses Viewer di GA4...'>{plugins.tracking.ga4ServiceAccountJson || ''}</textarea>
+            </div>
+          </details>
+
+          <h3 style="margin:0 0 10px;font-size:14px;">2. Meta / Facebook Pixel &amp; TikTok Pixel</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="m-meta-id">ID Meta / Facebook Pixel</label>
+              <input class="input" id="m-meta-id" value={plugins.tracking.metaPixelId} placeholder="Contoh: 123456789012345" />
+            </div>
+            <div class="field">
+              <label for="m-meta-tok">Access Token Meta Graph / CAPI (Opsional)</label>
+              <input class="input" id="m-meta-tok" type="password" value={plugins.tracking.metaAccessToken || ''} placeholder="EAAG... (untuk tarik status Pixel & CAPI)" />
+            </div>
+            <div class="field">
+              <label for="m-tt-id">ID TikTok Pixel</label>
+              <input class="input" id="m-tt-id" value={plugins.tracking.tiktokPixelId} placeholder="Contoh: CXXXXXXXXXXXXXXXXX" />
+            </div>
+            <div class="field">
+              <label for="m-tt-tok">Access Token TikTok Events API (Opsional)</label>
+              <input class="input" id="m-tt-tok" type="password" value={plugins.tracking.tiktokAccessToken || ''} placeholder="Token server-side TikTok Events Manager" />
+            </div>
+          </div>
+        </div>
+        <div class="an-modal__foot">
+          <button type="button" class="btn" data-close="1">Batal</button>
+          <button type="button" id="btn-save-connect" class="btn btn--primary">Simpan &amp; Terapkan Koneksi</button>
+        </div>
+      </div>
+    </div>
+  )}
+
+  <style>
+    .an-period { display: flex; gap: 4px; background: #fff; padding: 3px; border: 1px solid var(--border); border-radius: 6px; }
+    .an-platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+    .an-plat { border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; background: #fafbfc; }
+    .an-plat.is-on { background: #fff; border-color: #b8cde8; }
+    .an-plat__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .an-plat__brand { display: flex; gap: 10px; align-items: center; }
+    .an-plat__dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+    .an-plat__metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; }
+    .an-plat__metrics span { display: block; color: var(--muted); font-size: 11px; }
+    .an-plat__metrics strong { font-size: 14px; color: var(--text); }
+
+    .an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .an-kpi { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
+    .an-kpi__lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .an-kpi__val { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 4px 0; color: var(--text); }
+    .an-kpi__sub { font-size: 12px; color: var(--muted); }
+
+    .an-chart-wrap { width: 100%; overflow-x: auto; }
+    .an-svg { width: 100%; min-width: 520px; height: auto; display: block; }
+
+    .an-bars { display: flex; flex-direction: column; gap: 10px; }
+    .an-bar-row__meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+    .an-bar-track { height: 8px; background: #eef1f5; border-radius: 99px; overflow: hidden; }
+    .an-bar-fill { height: 100%; background: var(--hcm-cobalt); border-radius: 99px; }
+
+    .an-devices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    .an-device-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 8px; }
+
+    .an-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
+    .an-modal[hidden] { display: none; }
+    .an-modal__backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.55); }
+    .an-modal__dialog { position: relative; width: min(760px, 100%); max-height: 90vh; display: flex; flex-direction: column; background: #fff; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(0,0,0,0.22); overflow: hidden; }
+    .an-modal__head, .an-modal__foot { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fafbfc; }
+    .an-modal__foot { border-bottom: none; border-top: 1px solid var(--border); justify-content: flex-end; }
+    .an-modal__body { padding: 18px; overflow-y: auto; }
+  </style>
+
+  <script define:vars={{ siteJson: site }}>
+    const modal = document.getElementById('connect-modal');
+    function openModal() { if (modal) modal.hidden = false; }
+    function closeModal() { if (modal) modal.hidden = true; }
+
+    document.getElementById('btn-open-connect')?.addEventListener('click', openModal);
+    document.getElementById('btn-open-connect-2')?.addEventListener('click', openModal);
+    modal?.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeModal));
+
+    document.getElementById('btn-save-connect')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-save-connect');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        const trackingPayload = {
+          tracking: {
+            ga4Id: document.getElementById('m-ga4').value.trim(),
+            ga4PropertyId: document.getElementById('m-ga4-prop').value.trim(),
+            ga4ServiceAccountJson: document.getElementById('m-ga4-sa').value.trim(),
+            metaPixelId: document.getElementById('m-meta-id').value.trim(),
+            metaAccessToken: document.getElementById('m-meta-tok').value.trim(),
+            tiktokPixelId: document.getElementById('m-tt-id').value.trim(),
+            tiktokAccessToken: document.getElementById('m-tt-tok').value.trim(),
+            clarityId: document.getElementById('m-clarity').value.trim(),
+            googleAdsId: document.getElementById('m-gads').value.trim(),
+            googleVerification: document.getElementById('m-gsc').value.trim(),
+          },
+        };
+
+        const res1 = await fetch('/api/admin/plugins', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(trackingPayload),
+        });
+        const d1 = await res1.json();
+        if (!res1.ok) throw new Error(d1.error || 'Gagal menyimpan ID Pixel');
+
+        const nextGtm = document.getElementById('m-gtm').value.trim();
+        if (nextGtm !== (siteJson.gtmId || '')) {
+          const res2 = await fetch('/api/admin/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ site: { ...siteJson, gtmId: nextGtm } }),
+          });
+          const d2 = await res2.json();
+          if (!res2.ok) throw new Error(d2.error || 'Gagal menyimpan GTM ID');
+        }
+
+        window.showToast('Koneksi Analitik & Pixel disimpan!');
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        window.showToast(err instanceof Error ? err.message : 'Gagal menyimpan', false);
+        btn.disabled = false;
+        btn.textContent = 'Simpan & Terapkan Koneksi';
+      }
+    });
+
+    document.getElementById('btn-sim')?.addEventListener('click', async () => {
+      const res = await fetch('/api/admin/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'simulate' }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal simulasi', false);
+      window.showToast('Simulasi kunjungan & klik WhatsApp uji coba berhasil dicatat!');
+      setTimeout(() => location.reload(), 600);
+    });
+
+    document.getElementById('btn-clear-an')?.addEventListener('click', async () => {
+      if (!confirm('Hapus seluruh riwayat grafik kunjungan & klik internal di CMS?')) return;
+      const res = await fetch('/api/admin/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'clear' }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal reset', false);
+      window.showToast('Data analitik internal dibersihkan.');
+      setTimeout(() => location.reload(), 600);
+    });
+  </script>
+</AdminLayout>

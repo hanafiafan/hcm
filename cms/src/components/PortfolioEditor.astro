@@ -1,0 +1,293 @@
+---
+import type { CaseStudyData } from '../lib/portfolio';
+
+interface Props {
+  mode: 'create' | 'edit';
+  item: CaseStudyData;
+}
+
+const { mode, item } = Astro.props;
+const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
+---
+<div class="wp-post-layout">
+  <div>
+    <div class="postbox" style="margin-bottom:16px;">
+      <div class="postbox__head"><h2>Info Utama Studi Kasus</h2></div>
+      <div class="postbox__body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="cs-title">Judul Kasus</label>
+            <input class="input" id="cs-title" value={item.title} placeholder="Contoh: Serum & skincare" required />
+          </div>
+          <div class="field">
+            <label for="cs-slug">Slug URL (<code>kasus-...</code>)</label>
+            <input class="input" id="cs-slug" value={item.slug} readonly={mode === 'edit'} placeholder="kasus-skincare-baru" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cs-sub">Ringkasan Hero</label>
+          <textarea class="textarea" id="cs-sub" rows="2">{item.subtitle}</textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="cs-q">Pertanyaan Utama (tanpa tanda tanya)</label>
+          <input class="input" id="cs-q" value={item.question} placeholder="Bagaimana membuat produk terlihat premium..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="postbox" style="margin-bottom:16px;">
+      <div class="postbox__head"><h2>Ringkasan Proyek (Kartu Fakta)</h2></div>
+      <div class="postbox__body">
+        <div class="grid-2">
+          <div class="field"><label>Nama Klien / Brand</label><input class="input" id="cs-client" value={item.client} /></div>
+          <div class="field"><label>Kategori Industri</label><input class="input" id="cs-cat" value={item.category} /></div>
+          <div class="field">
+            <label>Layanan Utama</label>
+            <select class="select" id="cs-service">
+              {['Creative Visual', 'Marketplace & Ads', 'Website', 'Konten', 'KOL & Live'].map((s) => (
+                <option value={s} selected={item.service === s}>{s}</option>
+              ))}
+            </select>
+          </div>
+          <div class="field"><label>Platform</label><input class="input" id="cs-platform" value={item.platform} /></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="postbox" style="margin-bottom:16px;">
+      <div class="postbox__head"><h2>Cerita Kasus (01 Tantangan · 02 Solusi · 03 Hasil)</h2></div>
+      <div class="postbox__body">
+        <div class="field">
+          <label for="cs-ch">01 · Tantangan (pisahkan paragraf dengan Enter 2x)</label>
+          <textarea class="textarea" id="cs-ch" rows="4">{item.challenge}</textarea>
+        </div>
+        <div class="field">
+          <label for="cs-sol">02 · Solusi</label>
+          <textarea class="textarea" id="cs-sol" rows="4">{item.solution}</textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="cs-res">03 · Hasil</label>
+          <textarea class="textarea" id="cs-res" rows="3">{item.result}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head">
+        <h2>Galeri Visual Kasus</h2>
+        <button type="button" class="btn btn--sm btn--primary" id="btn-add-gal">+ Tambah Foto Galeri</button>
+      </div>
+      <div class="postbox__body" id="cs-gallery-root"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="postbox">
+      <div class="postbox__head"><h3>Simpan &amp; Tayangkan</h3></div>
+      <div class="postbox__body">
+        <div class="field">
+          <label>Status</label>
+          <select class="select" id="cs-status">
+            <option value="published" selected={item.status === 'published'}>Tayang (Published)</option>
+            <option value="draft" selected={item.status === 'draft'}>Draft</option>
+          </select>
+        </div>
+        <button id="btn-save-cs" type="button" class="btn btn--primary" style="width:100%;padding:9px;">
+          {mode === 'create' ? 'Terbitkan Studi Kasus' : 'Simpan Perubahan'}
+        </button>
+        {mode === 'edit' && (
+          <div style="margin-top:10px;text-align:center;">
+            <a href={`/pages/${item.slug}`} class="muted">Buka di Visual Studio / SEO →</a>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head"><h3>Foto Hero</h3></div>
+      <div class="postbox__body">
+        <img id="cs-hero-prev" src={imgSrc(item.heroImage)} alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;border:1px solid var(--border);margin-bottom:8px;" />
+        <input class="input" id="cs-hero-img" value={item.heroImage} style="margin-bottom:8px;" />
+        <button type="button" class="btn btn--sm" id="btn-pick-hero" style="width:100%;">Ganti / Upload Foto Hero</button>
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head"><h3>Foto Tengah Cerita</h3></div>
+      <div class="postbox__body">
+        <img id="cs-mid-prev" src={imgSrc(item.middleImage)} alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;border:1px solid var(--border);margin-bottom:8px;" />
+        <input class="input" id="cs-mid-img" value={item.middleImage} style="margin-bottom:8px;" />
+        <button type="button" class="btn btn--sm" id="btn-pick-mid" style="width:100%;">Ganti / Upload Foto Tengah</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MEDIA PICKER MODAL -->
+<div id="cs-media-modal" class="modal-backdrop">
+  <div class="modal modal--wide">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:17px;">Pilih atau Upload Gambar</h2>
+      <div style="display:flex;gap:8px;">
+        <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+          + Upload Gambar Baru
+          <input id="csm-upload" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <button id="csm-close" type="button" class="btn btn--sm">Tutup</button>
+      </div>
+    </div>
+    <div id="csm-grid" class="media-grid"></div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ mode, initialGallery: item.gallery }}>
+  const gallery = JSON.parse(JSON.stringify(initialGallery || []));
+  const titleEl = document.getElementById('cs-title');
+  const slugEl = document.getElementById('cs-slug');
+
+  if (mode === 'create') {
+    let manual = false;
+    slugEl?.addEventListener('input', () => { manual = true; });
+    titleEl?.addEventListener('input', () => {
+      if (manual) return;
+      const base = (titleEl.value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+      slugEl.value = base ? 'kasus-' + base : '';
+    });
+  }
+
+  function renderGallery() {
+    const root = document.getElementById('cs-gallery-root');
+    if (gallery.length === 0) {
+      root.innerHTML = '<p class="muted" style="margin:0;">Belum ada foto galeri. Klik <strong>+ Tambah Foto Galeri</strong> untuk menambahkan.</p>';
+      return;
+    }
+    root.innerHTML = gallery.map((g, i) => `
+      <div class="media-card">
+        <img class="media-thumb" src="${g.src.startsWith('/') ? g.src : '/' + g.src}" alt="" />
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong>Foto Galeri #${i + 1}</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn--sm gal-pick" data-i="${i}">Ganti Foto</button>
+              <button type="button" class="btn btn--sm btn--danger gal-del" data-i="${i}">Hapus</button>
+            </div>
+          </div>
+          <div class="grid-2" style="gap:8px;">
+            <input class="input gal-src" data-i="${i}" value="${g.src}" placeholder="Path gambar" />
+            <input class="input gal-alt" data-i="${i}" value="${g.alt}" placeholder="Keterangan alt" />
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    root.querySelectorAll('.gal-src').forEach((el) => el.addEventListener('input', () => {
+      gallery[Number(el.dataset.i)].src = el.value;
+    }));
+    root.querySelectorAll('.gal-alt').forEach((el) => el.addEventListener('input', () => {
+      gallery[Number(el.dataset.i)].alt = el.value;
+    }));
+    root.querySelectorAll('.gal-del').forEach((b) => b.addEventListener('click', () => {
+      gallery.splice(Number(b.dataset.i), 1);
+      renderGallery();
+    }));
+    root.querySelectorAll('.gal-pick').forEach((b) => b.addEventListener('click', () => openPicker({ kind: 'gallery', idx: Number(b.dataset.i) })));
+  }
+
+  document.getElementById('btn-add-gal')?.addEventListener('click', () => {
+    openPicker({ kind: 'gallery-new' });
+  });
+
+  // Media Picker
+  const modal = document.getElementById('cs-media-modal');
+  const grid = document.getElementById('csm-grid');
+  let cachedMedia = [];
+  let pickTarget = null;
+
+  function renderGrid() {
+    grid.innerHTML = cachedMedia.map((m) => `
+      <div class="media-tile" data-url="${m.url}">
+        <img src="${m.url.startsWith('/') ? m.url : '/' + m.url}" alt="${m.name}" loading="lazy" />
+        <div class="media-tile__meta"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</div></div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('.media-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        const url = tile.dataset.url;
+        const prevSrc = url.startsWith('/') ? url : '/' + url;
+        if (pickTarget.kind === 'hero') {
+          document.getElementById('cs-hero-img').value = url;
+          document.getElementById('cs-hero-prev').src = prevSrc;
+        } else if (pickTarget.kind === 'mid') {
+          document.getElementById('cs-mid-img').value = url;
+          document.getElementById('cs-mid-prev').src = prevSrc;
+        } else if (pickTarget.kind === 'gallery') {
+          gallery[pickTarget.idx].src = url;
+          renderGallery();
+        } else if (pickTarget.kind === 'gallery-new') {
+          gallery.push({ src: url, alt: titleEl.value || 'Visual proyek' });
+          renderGallery();
+        }
+        modal.classList.remove('is-open');
+      });
+    });
+  }
+
+  async function openPicker(target) {
+    pickTarget = target;
+    modal.classList.add('is-open');
+    if (cachedMedia.length === 0) {
+      const res = await fetch('/api/admin/media');
+      const data = await res.json();
+      cachedMedia = data.items || [];
+    }
+    renderGrid();
+  }
+
+  document.getElementById('btn-pick-hero')?.addEventListener('click', () => openPicker({ kind: 'hero' }));
+  document.getElementById('btn-pick-mid')?.addEventListener('click', () => openPicker({ kind: 'mid' }));
+  document.getElementById('csm-close')?.addEventListener('click', () => modal.classList.remove('is-open'));
+  document.getElementById('csm-upload')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+    cachedMedia.unshift(data.item);
+    renderGrid();
+  });
+
+  document.getElementById('btn-save-cs')?.addEventListener('click', async () => {
+    const payload = {
+      slug: slugEl.value.trim(),
+      title: titleEl.value.trim(),
+      subtitle: document.getElementById('cs-sub').value.trim(),
+      question: document.getElementById('cs-q').value.trim(),
+      client: document.getElementById('cs-client').value.trim(),
+      category: document.getElementById('cs-cat').value.trim(),
+      service: document.getElementById('cs-service').value,
+      platform: document.getElementById('cs-platform').value.trim(),
+      challenge: document.getElementById('cs-ch').value,
+      solution: document.getElementById('cs-sol').value,
+      result: document.getElementById('cs-res').value,
+      heroImage: document.getElementById('cs-hero-img').value.trim(),
+      middleImage: document.getElementById('cs-mid-img').value.trim(),
+      gallery,
+      status: document.getElementById('cs-status').value,
+    };
+
+    const res = await fetch('/api/admin/portfolio', {
+      method: mode === 'create' ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan studi kasus', false);
+    window.showToast('Studi kasus berhasil disimpan!');
+    if (mode === 'create') setTimeout(() => { location.href = '/portfolio/' + encodeURIComponent(data.slug); }, 500);
+  });
+
+  renderGallery();
+</script>

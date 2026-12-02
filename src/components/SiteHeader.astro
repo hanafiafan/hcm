@@ -1,8 +1,7 @@
 ---
-import { SITE } from '../config/site';
-import { DICT, type Lang } from '../i18n';
+import { type Lang } from '../i18n';
 import { makeUrl } from '../lib/url';
-import type { NavCurrent } from '../lib/pages';
+import { loadCmsRuntime, type NavCurrent } from '../lib/pages';
 import HeaderSub from './HeaderSub.astro';
 
 interface Props {
@@ -15,7 +14,7 @@ interface Props {
   anchors?: boolean;
 }
 const { lang, base, current = { top: {} }, anchors = false } = Astro.props;
-const t = DICT[lang];
+const { site, dict: t } = await loadCmsRuntime(lang);
 const u = makeUrl(base);
 const cur = (href: string) => (current.top[href] ? { 'aria-current': current.top[href] } : {});
 const blocks = [
@@ -26,7 +25,7 @@ const blocks = [
 ---
 <header class:list={['nav', 'nav--allegee', { 'nav--ancres': anchors }]} data-nav>
   <div class="nav__bar">
-    <a class="nav__logo" href={u(t.home)} aria-label={t.logoLabel(SITE.name)}>
+    <a class="nav__logo" href={u(t.home)} aria-label={t.logoLabel(site.name)}>
       <img src={`${base}assets/img/marque/logo-hcm.png`} alt="" width="640" height="296">
     </a>
     <div class="nav__right">

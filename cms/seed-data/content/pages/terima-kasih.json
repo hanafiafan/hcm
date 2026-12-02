@@ -1,0 +1,100 @@
+{
+  "lang": "id",
+  "title": "Terima Kasih Sudah Menghubungi HCM",
+  "description": "Terima kasih sudah menghubungi HCM. Pesan Anda sudah kami terima dan tim kami akan membalas secepatnya.",
+  "robots": "noindex,follow",
+  "canonical": "%%origin%%/terima-kasih",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/terima-kasih"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/terima-kasih"
+    }
+  ],
+  "og": {
+    "url": "%%origin%%/terima-kasih",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner",
+    "locale": "id_ID",
+    "title": "Terima Kasih Sudah Menghubungi HCM",
+    "description": "Terima kasih sudah menghubungi HCM. Pesan Anda sudah kami terima dan tim kami akan membalas secepatnya."
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+  "headBeforeIcon": [],
+  "metaOrder": "utility",
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-900.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-contact.css?v=%%v%%",
+    "assets/css/p-merci.css?v=%%v%%",
+    "assets/css/p-variantes-prose.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [],
+  "headTail": [
+    "<script>(function () {const d = document, LIGNE_MIN = 56, DEUX_K = .841 / (.82 + .841);const demi = el => el.matches('.phero__ko') && !el.closest('.e404,.ct-hero');function coupe(el, oui) {const c = el.querySelector(':scope > br.phero__coupe');if (c) { c.remove(); el.normalize(); }if (!oui) return false;const ts = [...el.childNodes].filter(n => n.nodeType === 3), tout = ts.map(n => n.data).join('');let ou = null, avant = 0;ts.forEach(n => {for (let i = n.data.indexOf(' '); i >= 0; i = n.data.indexOf(' ', i + 1)) {const g = tout.slice(0, avant + i).trim().length, r = tout.slice(avant + i).trim().length, m = Math.max(g, r);if (g && r && (!ou || m < ou.m)) ou = { n, i, m };}avant += n.data.length;});if (!ou) return false;const br = d.createElement('br');br.className = 'phero__coupe';el.insertBefore(br, ou.n.splitText(ou.i + 1));return true;}let fitVH = 0, fitW = 0;function fit(cls) {if (!fitVH || Math.abs(window.innerWidth - fitW) > 2 || !window.matchMedia('(hover:none)').matches) { fitVH = window.innerHeight; fitW = window.innerWidth; }d.querySelectorAll('[data-fit]').forEach(el => {if (cls !== 'is-fit' && el.classList.contains('is-fit')) return;const box = el.parentElement;const large = () => { el.style.setProperty('--fit', '100px'); el.style.maxWidth = 'none'; const l = el.getBoundingClientRect().width; el.style.maxWidth = ''; return l; };if (demi(el)) {el.querySelectorAll(':scope > br').forEach(b => {const t = b.previousSibling;if (t && t.nodeType === 3 && !/[-\\s]$/.test(t.data)) t.data += ' ';});const lire = v => { el.style.fontSize = 'var(' + v + ')'; const n = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = ''; return n; };const plafond = lire('--ph-mot') || 160;coupe(el, false);el.classList.remove('is-deux');el.classList.add('is-ligne');const l = large();if (!l) return;const fs = 100 * box.clientWidth / l * .995;if (fs >= LIGNE_MIN) {let corps = Math.min(fs, plafond);const pre = lire('--ph-pre') || plafond;if (fs < DEUX_K * pre && coupe(el, true)) {el.classList.replace('is-ligne', 'is-deux');const l2 = large(), fs2 = l2 ? Math.min(100 * box.clientWidth / l2 * .995, DEUX_K * pre) : 0;if (fs2 > fs) corps = fs2; else { coupe(el, false); el.classList.replace('is-deux', 'is-ligne'); }}el.style.setProperty('--fit', corps.toFixed(1) + 'px');el.classList.add(cls);return;}el.classList.remove('is-ligne');}const w = large();if (!w) return;const lines = Math.max(1, el.querySelectorAll(':scope > br').length + 1);let fs = 100 * box.clientWidth / w * .995;fs = Math.min(fs, (fitVH * .46) / (lines * .84), 260);el.style.setProperty('--fit', fs.toFixed(1) + 'px');el.classList.add(cls);});}window.epureMot = fit;if (!d.fonts || !d.fonts.load) return;d.fonts.load('900 100px \"Cabinet Grotesk\"', 'A').then(() => requestAnimationFrame(function lu() {const k = d.querySelector('[data-fit]');if (k && (k.parentElement.nextElementSibling || d.readyState !== 'loading')) fit('is-taille');else if (d.readyState === 'loading') requestAnimationFrame(lu);}), () => {});})();</script>"
+  ],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "merci",
+    "data-type-page": "merci",
+    "data-landing": "",
+    "data-outil": "",
+    "data-variante": "allegee"
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script><script src=\"assets/js/p-projet.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {}
+  }
+}

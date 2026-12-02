@@ -1,0 +1,31 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import ArticleEditor from '../../components/ArticleEditor.astro';
+import { getSessionUser } from '../../lib/auth';
+import { dbGet } from '../../lib/db';
+import { extractArticleFromPage } from '../../lib/articles';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const slug = Astro.params.slug || '';
+const row = await dbGet<{
+  slug: string;
+  title: string;
+  description: string;
+  status: string;
+  meta_json: string;
+  html_content: string;
+  updated_at: string;
+  updated_by: string;
+}>('SELECT * FROM pages WHERE slug = ?', [slug]);
+
+if (!row) return Astro.redirect('/articles');
+const article = extractArticleFromPage(row);
+---
+<AdminLayout title={`Edit Artikel: ${article.title}`} activeNav="articles" user={user}>
+  <a slot="actions" href="/articles" class="btn btn--sm">← Semua Artikel</a>
+  <a slot="actions" href="/articles/new" class="btn btn--sm">+ Tambah Artikel</a>
+
+  <ArticleEditor mode="edit" article={article} />
+</AdminLayout>

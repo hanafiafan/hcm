@@ -1,0 +1,865 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSessionUser } from '../../lib/auth';
+import { dbAll, dbGet } from '../../lib/db';
+import { extractEditableContent } from '../../lib/html-blocks';
+import { getSiteConfig } from '../../lib/tokens';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const slug = Astro.params.slug || 'index';
+const page = await dbGet<{
+  slug: string;
+  title: string;
+  description: string;
+  lang: string;
+  category: string;
+  status: string;
+  meta_json: string;
+  html_content: string;
+  updated_at: string;
+  updated_by: string;
+}>('SELECT * FROM pages WHERE slug = ?', [slug]);
+
+if (!page) {
+  return Astro.redirect('/pages');
+}
+
+const site = await getSiteConfig();
+const metaObj = JSON.parse(page.meta_json) as {
+  title?: string;
+  description?: string;
+  canonical?: string;
+  robots?: string;
+  twitterImage?: string;
+  og?: { title?: string; description?: string; image?: string };
+  jsonld?: string[];
+};
+const { blocks, media, sections, hasProse } = extractEditableContent(page.html_content);
+const revisions = await dbAll<{
+  id: string;
+  title: string;
+  created_at: string;
+  created_by: string;
+  note: string;
+}>('SELECT id, title, created_at, created_by, note FROM page_revisions WHERE slug = ? ORDER BY created_at DESC LIMIT 20', [slug]);
+
+const liveUrl = slug === 'index' ? site.origin : `${site.origin}/${slug}`;
+
+// Group blocks by sectionId preserving appearance order
+const groupedSections = sections.map((sec) => ({
+  ...sec,
+  items: blocks.filter((b) => b.sectionId === sec.id),
+}));
+---
+<AdminLayout title={`Ubah Halaman: ${slug === 'index' ? 'Beranda (/)' : `/${slug}`}`} activeNav="pages" user={user} focusMode={true}>
+  <a slot="actions" href="/pages" class="btn btn--sm">← Semua Halaman</a>
+  <button slot="actions" id="btn-toggle-split" type="button" class="btn btn--sm is-active">Layar Ganda</button>
+  <button slot="actions" id="btn-reset-dirty" type="button" class="btn btn--sm" style="display:none;">Batalkan Perubahan</button>
+  <button slot="actions" id="btn-save-top" type="button" class="btn btn--primary">Simpan Perubahan (Ctrl+S)</button>
+  <a slot="actions" href={liveUrl} target="_blank" rel="noopener" class="btn btn--sm">Lihat Web ↗</a>
+
+  <div class="card" style="margin-bottom:14px;padding:14px 18px;">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:16px;">{slug === 'index' ? '/ (Beranda)' : `/${slug}`}</strong>
+          <span class={`badge badge--${page.status}`}>{page.status}</span>
+          <span class="badge badge--cat">{page.category}</span>
+          <span id="dirty-badge" class="badge badge--dirty" style="display:none;">● Belum disimpan</span>
+        </div>
+        <div class="muted" style="margin-top:3px;">
+          Terakhir diubah: {page.updated_at.slice(0, 19).replace('T', ' ')} oleh {page.updated_by}
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select id="page-status" class="select" style="width:130px;">
+          <option value="published" selected={page.status === 'published'}>Published</option>
+          <option value="draft" selected={page.status === 'draft'}>Draft</option>
+        </select>
+        <input id="save-note" class="input" style="width:200px;" placeholder="Catatan revisi (opsional)" />
+        {slug !== 'index' && slug !== '404' && (
+          <button id="btn-delete-page" type="button" class="btn btn--danger">Hapus</button>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <div id="editor-split" class="editor-split">
+    <!-- LEFT PANE: EDITOR -->
+    <div class="card" style="min-width:0;">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab is-active" data-tab="blocks">1. Teks Halaman ({blocks.length})</button>
+        <button type="button" class="tab" data-tab="media">2. Gambar &amp; Video ({media.length})</button>
+        <button type="button" class="tab" data-tab="seo">3. Tampilan di Google (SEO)</button>
+        <button type="button" class="tab" data-tab="raw">4. Kode Lanjutan</button>
+        <button type="button" class="tab" data-tab="revisions">5. Riwayat Simpan ({revisions.length})</button>
+      </div>
+
+      <!-- TAB 1: VISUAL BLOCK & MEDIA EDITOR -->
+      <div class="tab-panel is-active" data-panel="blocks">
+        <div class="toolbar" style="margin-bottom:10px;">
+          <input id="block-search" class="input" style="flex:1;min-width:180px;" type="search" placeholder="Cari teks atau tag di halaman ini..." />
+          <button id="btn-expand-all" type="button" class="btn btn--sm">Buka Semua</button>
+          <button id="btn-collapse-all" type="button" class="btn btn--sm">Tutup Semua</button>
+        </div>
+
+        <div class="sec-pills" id="sec-pills">
+          <button type="button" class="sec-pill is-active" data-sec-filter="">Semua Bagian ({blocks.length})</button>
+          {groupedSections.map((sec) => (
+            <button type="button" class="sec-pill" data-sec-filter={sec.id}>
+              {sec.label} ({sec.blockCount})
+            </button>
+          ))}
+        </div>
+
+        {groupedSections.map((sec) => (
+          <div class="sec-group" data-sec-group={sec.id}>
+            <div class="sec-group__head">
+              <strong>{sec.label}</strong>
+              <span class="muted">{sec.items.length} blok ▾</span>
+            </div>
+            <div class="sec-group__body">
+              {sec.items.map((b) => (
+                <div
+                  class="block-item"
+                  data-block-idx={b.index}
+                  data-can-rich={b.canUseRich ? '1' : '0'}
+                  data-block-search={`${b.text} ${b.tag} ${b.sectionLabel}`.toLowerCase()}
+                >
+                  <div class="block-item__head">
+                    <span>
+                      <span class="role-label">{b.roleLabel}</span>
+                      <span class="muted"> · <code>&lt;{b.tag}&gt;</code></span>
+                    </span>
+                    <button type="button" class="btn btn--sm btn-focus-preview" data-idx={b.index}>Sorot ↗</button>
+                  </div>
+
+                  {/* Rich-text mini toolbar for inline editing */}
+                  <div class="rt-bar" data-rt-for={b.index}>
+                    <button type="button" class="rt-btn" data-cmd="bold" title="Tebal">B</button>
+                    <button type="button" class="rt-btn" data-cmd="italic" title="Miring"><em>I</em></button>
+                    <button type="button" class="rt-btn" data-cmd="baila" title="Aksen Script (baila)">Baila</button>
+                    <button type="button" class="rt-btn" data-cmd="link" title="Tambah Link">Link</button>
+                    <select class="rt-btn rt-token" title="Sisipkan token brand">
+                      <option value="">+ Token</option>
+                      <option value="%%brand%%">%%brand%%</option>
+                      <option value="%%fullName%%">%%fullName%%</option>
+                      <option value="%%wa%%">%%wa%%</option>
+                      <option value="%%phone%%">%%phone%%</option>
+                      <option value="%%email%%">%%email%%</option>
+                      <option value="%%origin%%">%%origin%%</option>
+                    </select>
+                  </div>
+
+                  <div
+                    class="rt-editor block-rich"
+                    contenteditable="true"
+                    data-idx={b.index}
+                    set:html={b.html}
+                  />
+
+                  {typeof b.href === 'string' && (
+                    <div class="field" style="margin-top:8px;margin-bottom:0;">
+                      <label>Link tujuan (<code>href</code>)</label>
+                      <input class="input block-href" type="text" value={b.href} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        {hasProse && (
+          <div class="card" style="background:#f8fafc;margin-bottom:14px;">
+            <strong style="font-size:13px;">+ Tambah Blok Baru ke Isi Artikel / Studi Kasus (<code>.prose</code>)</strong>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <select id="prose-kind" class="select" style="width:160px;">
+                <option value="p">Paragraf (&lt;p&gt;)</option>
+                <option value="h2">Subjudul (&lt;h2&gt;)</option>
+                <option value="h3">Sub-bab (&lt;h3&gt;)</option>
+                <option value="blockquote">Kutipan (&lt;blockquote&gt;)</option>
+              </select>
+              <input id="prose-text" class="input" style="flex:1;min-width:200px;" placeholder="Tulis isi paragraf atau subjudul baru..." />
+              <button id="btn-add-prose" type="button" class="btn btn--primary">+ Tambah</button>
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      <!-- TAB 2: DEDICATED MEDIA & IMAGE REPLACEMENT TAB -->
+      <div class="tab-panel" data-panel="media">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div class="muted">Semua gambar &amp; video di halaman ini. Klik <strong>Ganti / Upload Gambar</strong> untuk menukar foto tanpa menyentuh kode.</div>
+          <button type="button" class="btn btn--primary" onclick="document.getElementById('btn-save-top').click()">Simpan Perubahan Media</button>
+        </div>
+
+        {media.length === 0 ? (
+          <p class="muted">Halaman ini tidak memiliki elemen gambar atau video.</p>
+        ) : (
+          media.map((m) => (
+            <div class="media-card" data-media-idx={m.index}>
+              <img
+                class="media-thumb"
+                src={m.tag === 'img' ? (m.src.startsWith('/') ? m.src : `/${m.src}`) : '/assets/img/marque/favicon.png'}
+                alt={m.alt || m.src}
+              />
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                  <span>
+                    <span class="tag-pill">&lt;{m.tag}&gt;</span>
+                    <strong style="margin-left:6px;">{m.sectionLabel}</strong>
+                  </span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn--sm btn-focus-media" data-idx={m.index}>Sorot di Preview</button>
+                    {m.tag === 'img' && (
+                      <button type="button" class="btn btn--sm btn--primary btn-pick-media" data-media-idx={m.index}>
+                        Ganti / Upload Gambar
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Path File Gambar</label>
+                    <input class="input media-src" value={m.src} placeholder="Path asset gambar" />
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Deskripsi Alt (SEO Gambar)</label>
+                    <input class="input media-alt" value={m.alt} placeholder="Deskripsi singkat gambar" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <!-- TAB 2: SEO & META -->
+      <div class="tab-panel" data-panel="seo">
+        <div class="serp-box">
+          <div class="muted" style="margin-bottom:6px;font-weight:700;">Preview Tampilan di Google Search</div>
+          <div class="serp-url" id="serp-url">{metaObj.canonical || liveUrl}</div>
+          <div class="serp-title" id="serp-title">{metaObj.title || page.title}</div>
+          <div class="serp-desc" id="serp-desc">{metaObj.description || page.description}</div>
+        </div>
+
+        <form id="seo-form">
+          <div class="grid-2">
+            <div class="field">
+              <label for="seo-title">Meta Title <span id="cnt-title" class="muted">0 karakter</span></label>
+              <input class="input" id="seo-title" value={metaObj.title || page.title} />
+            </div>
+            <div class="field">
+              <label for="seo-canonical">Canonical URL</label>
+              <input class="input" id="seo-canonical" value={metaObj.canonical || ''} />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="seo-desc">Meta Description <span id="cnt-desc" class="muted">0 karakter</span></label>
+            <textarea class="textarea" id="seo-desc" rows="3">{metaObj.description || page.description}</textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="seo-robots">Robots Directive (kosong = index)</label>
+              <input class="input" id="seo-robots" value={metaObj.robots || ''} placeholder="noindex, nofollow" />
+            </div>
+            <div class="field">
+              <label for="seo-cat">Kategori Halaman</label>
+              <input class="input" id="seo-cat" value={page.category} />
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+          <h3 style="font-size:14px;margin:0 0 10px;">Open Graph &amp; Twitter Card</h3>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="og-title">OG Title</label>
+              <input class="input" id="og-title" value={metaObj.og?.title || ''} />
+            </div>
+            <div class="field">
+              <label for="og-image">OG Image URL</label>
+              <input class="input" id="og-image" value={metaObj.og?.image || ''} />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="og-desc">OG Description</label>
+              <textarea class="textarea" id="og-desc" rows="2">{metaObj.og?.description || ''}</textarea>
+            </div>
+            <div class="field">
+              <label for="tw-image">Twitter Image URL</label>
+              <input class="input" id="tw-image" value={metaObj.twitterImage || ''} />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="seo-jsonld">JSON-LD Schema (Array JSON)</label>
+            <textarea class="textarea textarea--mono" id="seo-jsonld" style="min-height:160px;">{JSON.stringify(metaObj.jsonld || [], null, 2)}</textarea>
+          </div>
+
+          <button type="submit" class="btn btn--primary">Simpan Pengaturan SEO</button>
+        </form>
+      </div>
+
+      <!-- TAB 3: RAW HTML & META JSON -->
+      <div class="tab-panel" data-panel="raw">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <div class="muted">Mode lanjutan untuk markup <code>&lt;main&gt;</code> &amp; <code>meta_json</code>.</div>
+          <div style="display:flex;gap:8px;">
+            <button id="btn-refresh-raw-preview" type="button" class="btn btn--sm">Update Preview</button>
+            <button id="btn-save-raw" type="button" class="btn btn--primary">Simpan HTML &amp; JSON</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="raw-html">HTML Konten (<code>&lt;main&gt;...&lt;/main&gt;</code>)</label>
+          <textarea class="textarea textarea--mono" id="raw-html">{page.html_content}</textarea>
+        </div>
+        <div class="field">
+          <label for="raw-meta">Meta JSON Lengkap</label>
+          <textarea class="textarea textarea--mono" id="raw-meta" style="min-height:220px;">{page.meta_json}</textarea>
+        </div>
+      </div>
+
+      <!-- TAB 4: REVISIONS -->
+      <div class="tab-panel" data-panel="revisions">
+        {revisions.length === 0 ? (
+          <p class="muted">Belum ada riwayat revisi. Revisi otomatis tersimpan setiap kali Anda menekan Simpan.</p>
+        ) : (
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Waktu</th><th>Oleh</th><th>Catatan</th><th>Aksi</th></tr></thead>
+              <tbody>
+                {revisions.map((r) => (
+                  <tr>
+                    <td>{r.created_at.slice(0, 19).replace('T', ' ')}</td>
+                    <td>{r.created_by}</td>
+                    <td>{r.note}</td>
+                    <td><button type="button" class="btn btn--sm btn-restore" data-rev-id={r.id}>Restore</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <!-- RIGHT PANE: INTERACTIVE LIVE PREVIEW -->
+    <aside class="preview-pane" aria-label="Live Visual Preview">
+      <div class="preview-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">Live Preview</strong>
+          <button type="button" id="btn-inline-edit" class="btn btn--sm is-active" title="Aktifkan agar bisa mengetik langsung di atas tampilan web">
+            ✎ Edit Langsung: ON
+          </button>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="btn btn--sm is-active btn-vp" data-w="100%">Desktop</button>
+          <button type="button" class="btn btn--sm btn-vp" data-w="768px">Tablet</button>
+          <button type="button" class="btn btn--sm btn-vp" data-w="390px">Mobile</button>
+          <button type="button" class="btn btn--sm" id="btn-reload-preview" title="Muat ulang preview">↻</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <iframe id="preview-frame" class="preview-frame" src={`/api/admin/preview/${slug}`} title="Preview Halaman"></iframe>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MEDIA PICKER MODAL -->
+  <div id="media-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+    <div class="modal modal--wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <h2 id="mm-title" style="margin:0;font-size:17px;">Pilih atau Upload Gambar</h2>
+        <div style="display:flex;gap:8px;">
+          <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+            + Upload Gambar Baru
+            <input id="mm-upload" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button id="mm-close" type="button" class="btn btn--sm">Tutup</button>
+        </div>
+      </div>
+      <input id="mm-search" class="input" style="margin-bottom:12px;" type="search" placeholder="Cari nama file gambar..." />
+      <div id="mm-grid" class="media-grid"></div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ slug }}>
+    let activeTab = 'blocks';
+    let isDirty = false;
+    let inlineEditEnabled = true;
+    const dirtyBadge = document.getElementById('dirty-badge');
+    const resetBtn = document.getElementById('btn-reset-dirty');
+    const previewFrame = document.getElementById('preview-frame');
+    const inlineBtn = document.getElementById('btn-inline-edit');
+
+    function setDirty(v = true) {
+      isDirty = v;
+      dirtyBadge.style.display = v ? 'inline-flex' : 'none';
+      if (resetBtn) resetBtn.style.display = v ? 'inline-flex' : 'none';
+    }
+
+    resetBtn?.addEventListener('click', () => {
+      if (confirm('Batalkan semua perubahan yang belum disimpan?')) location.reload();
+    });
+
+    function syncInlineMode() {
+      previewFrame.contentWindow?.postMessage({ type: 'cms-set-inline-edit', enabled: inlineEditEnabled }, '*');
+      if (inlineBtn) {
+        inlineBtn.classList.toggle('is-active', inlineEditEnabled);
+        inlineBtn.textContent = inlineEditEnabled ? '✎ Edit Langsung: ON' : '✎ Edit Langsung: OFF';
+      }
+    }
+
+    previewFrame?.addEventListener('load', syncInlineMode);
+    inlineBtn?.addEventListener('click', () => {
+      inlineEditEnabled = !inlineEditEnabled;
+      syncInlineMode();
+    });
+
+    // Tabs
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    function switchTab(key) {
+      activeTab = key;
+      tabs.forEach((x) => x.classList.toggle('is-active', x.dataset.tab === key));
+      panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === key));
+    }
+    tabs.forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+    if (location.hash === '#media') switchTab('media');
+
+    // Split toggle
+    const splitEl = document.getElementById('editor-split');
+    const splitBtn = document.getElementById('btn-toggle-split');
+    splitBtn?.addEventListener('click', () => {
+      const full = splitEl.classList.toggle('is-full');
+      splitBtn.classList.toggle('is-active', !full);
+    });
+
+    // Viewport switcher
+    document.querySelectorAll('.btn-vp').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.btn-vp').forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        previewFrame.style.width = btn.dataset.w;
+      });
+    });
+
+    document.getElementById('btn-reload-preview')?.addEventListener('click', () => {
+      previewFrame.contentWindow?.location.reload();
+    });
+
+    // Section collapse/expand & filter pills
+    document.querySelectorAll('.sec-group__head').forEach((head) => {
+      head.addEventListener('click', () => head.parentElement.classList.toggle('is-collapsed'));
+    });
+    document.getElementById('btn-expand-all')?.addEventListener('click', () => {
+      document.querySelectorAll('.sec-group').forEach((g) => g.classList.remove('is-collapsed'));
+    });
+    document.getElementById('btn-collapse-all')?.addEventListener('click', () => {
+      document.querySelectorAll('.sec-group').forEach((g) => g.classList.add('is-collapsed'));
+    });
+
+    document.querySelectorAll('#sec-pills .sec-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#sec-pills .sec-pill').forEach((p) => p.classList.remove('is-active'));
+        pill.classList.add('is-active');
+        const target = pill.dataset.secFilter;
+        document.querySelectorAll('.sec-group').forEach((g) => {
+          g.style.display = !target || g.dataset.secGroup === target ? '' : 'none';
+          if (target && g.dataset.secGroup === target) g.classList.remove('is-collapsed');
+        });
+      });
+    });
+
+    // In-page search
+    document.getElementById('block-search')?.addEventListener('input', (e) => {
+      const q = (e.target.value || '').trim().toLowerCase();
+      document.querySelectorAll('.block-item').forEach((b) => {
+        b.style.display = !q || b.dataset.blockSearch.includes(q) ? '' : 'none';
+      });
+      if (q) document.querySelectorAll('.sec-group').forEach((g) => g.classList.remove('is-collapsed'));
+    });
+
+    // Rich-text live sync to preview iframe
+    function sendBlockToPreview(idx, html, text) {
+      const card = document.querySelector('.block-item[data-block-idx="' + idx + '"]');
+      const canUseRich = card?.dataset.canRich === '1';
+      previewFrame.contentWindow?.postMessage(
+        { type: 'cms-patch-block', index: idx, html, text, canUseRich },
+        '*',
+      );
+    }
+
+    document.querySelectorAll('.block-rich').forEach((ed) => {
+      ed.addEventListener('input', () => {
+        setDirty(true);
+        const idx = Number(ed.dataset.idx);
+        sendBlockToPreview(idx, ed.innerHTML, ed.textContent);
+      });
+    });
+
+    // Rich-text formatting toolbar
+    document.querySelectorAll('.rt-bar').forEach((bar) => {
+      const idx = bar.dataset.rtFor;
+      const ed = document.querySelector('.block-rich[data-idx="' + idx + '"]');
+      bar.querySelectorAll('button[data-cmd]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          ed.focus();
+          const cmd = btn.dataset.cmd;
+          if (cmd === 'bold') document.execCommand('bold');
+          else if (cmd === 'italic') document.execCommand('italic');
+          else if (cmd === 'baila') {
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+              const span = document.createElement('span');
+              span.className = 'baila';
+              span.textContent = sel.toString();
+              const range = sel.getRangeAt(0);
+              range.deleteContents();
+              range.insertNode(span);
+            }
+          } else if (cmd === 'link') {
+            const href = prompt('Masukkan URL link (contoh: kontak atau https://...):', 'kontak');
+            if (href) document.execCommand('createLink', false, href);
+          }
+          setDirty(true);
+          sendBlockToPreview(Number(idx), ed.innerHTML, ed.textContent);
+        });
+      });
+
+      const tokSel = bar.querySelector('.rt-token');
+      tokSel?.addEventListener('change', () => {
+        if (!tokSel.value) return;
+        ed.focus();
+        document.execCommand('insertText', false, tokSel.value);
+        tokSel.value = '';
+        setDirty(true);
+        sendBlockToPreview(Number(idx), ed.innerHTML, ed.textContent);
+      });
+    });
+
+    // Highlight in Preview button
+    document.querySelectorAll('.btn-focus-preview').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.idx);
+        previewFrame.contentWindow?.postMessage({ type: 'cms-highlight-block', index: idx }, '*');
+      });
+    });
+    document.querySelectorAll('.btn-focus-media').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.idx);
+        previewFrame.contentWindow?.postMessage({ type: 'cms-highlight-media', index: idx }, '*');
+      });
+    });
+
+    // Listen to clicks & inline edits inside Preview iframe -> sync back to editor!
+    window.addEventListener('message', (e) => {
+      const msg = e.data || {};
+      if (msg.type === 'cms-inline-edited') {
+        const card = document.querySelector('.block-item[data-block-idx="' + msg.index + '"]');
+        const ed = card?.querySelector('.block-rich');
+        if (ed) {
+          ed.innerHTML = msg.html;
+          setDirty(true);
+        }
+      } else if (msg.type === 'cms-select-block') {
+        switchTab('blocks');
+        document.querySelectorAll('.block-item.is-selected, .media-card.is-selected').forEach((x) => x.classList.remove('is-selected'));
+        const card = document.querySelector('.block-item[data-block-idx="' + msg.index + '"]');
+        if (card) {
+          card.closest('.sec-group')?.classList.remove('is-collapsed');
+          card.classList.add('is-selected');
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (!msg.inlineActive) card.querySelector('.block-rich')?.focus();
+        }
+      } else if (msg.type === 'cms-select-media') {
+        switchTab('media');
+        document.querySelectorAll('.block-item.is-selected, .media-card.is-selected').forEach((x) => x.classList.remove('is-selected'));
+        const mCard = document.querySelector('.media-card[data-media-idx="' + msg.index + '"]');
+        if (mCard) {
+          mCard.classList.add('is-selected');
+          mCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    });
+
+    // Media src/alt live sync
+    document.querySelectorAll('.media-card').forEach((card) => {
+      const idx = Number(card.dataset.mediaIdx);
+      const srcIn = card.querySelector('.media-src');
+      const altIn = card.querySelector('.media-alt');
+      const thumb = card.querySelector('.media-thumb');
+      const sync = () => {
+        setDirty(true);
+        const s = srcIn.value.trim();
+        if (s && thumb) thumb.src = s.startsWith('/') ? s : '/' + s;
+        previewFrame.contentWindow?.postMessage(
+          { type: 'cms-patch-media', index: idx, src: s.startsWith('/') ? s : '/' + s, alt: altIn.value },
+          '*',
+        );
+      };
+      srcIn?.addEventListener('input', sync);
+      altIn?.addEventListener('input', sync);
+    });
+
+    // Media Picker Modal
+    const mediaModal = document.getElementById('media-modal');
+    const mmGrid = document.getElementById('mm-grid');
+    let activeMediaTargetIdx = null;
+    let cachedMedia = [];
+
+    function renderMediaModal(filter = '') {
+      const q = filter.trim().toLowerCase();
+      const list = cachedMedia.filter((m) => !q || m.name.toLowerCase().includes(q));
+      mmGrid.innerHTML = list
+        .map((m) => {
+          const previewSrc = m.url.startsWith('/') ? m.url : '/' + m.url;
+          return `<div class="media-tile" data-pick-url="${m.url}">
+            <img src="${previewSrc}" alt="${m.name}" loading="lazy" />
+            <div class="media-tile__meta">
+              <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div>
+              <div class="muted">${m.source}</div>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      mmGrid.querySelectorAll('.media-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          const url = tile.dataset.pickUrl;
+          const card = document.querySelector('.media-card[data-media-idx="' + activeMediaTargetIdx + '"]');
+          if (card) {
+            const srcIn = card.querySelector('.media-src');
+            srcIn.value = url;
+            srcIn.dispatchEvent(new Event('input'));
+          }
+          mediaModal.classList.remove('is-open');
+        });
+      });
+    }
+
+    async function openMediaPicker(mediaIdx) {
+      activeMediaTargetIdx = mediaIdx;
+      mediaModal.classList.add('is-open');
+      if (cachedMedia.length === 0) {
+        const res = await fetch('/api/admin/media');
+        const data = await res.json();
+        cachedMedia = data.items || [];
+      }
+      renderMediaModal(document.getElementById('mm-search').value);
+    }
+
+    document.querySelectorAll('.btn-pick-media').forEach((btn) => {
+      btn.addEventListener('click', () => openMediaPicker(Number(btn.dataset.mediaIdx)));
+    });
+    document.getElementById('mm-close')?.addEventListener('click', () => mediaModal.classList.remove('is-open'));
+    document.getElementById('mm-search')?.addEventListener('input', (e) => renderMediaModal(e.target.value));
+
+    document.getElementById('mm-upload')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+      cachedMedia.unshift(data.item);
+      renderMediaModal(document.getElementById('mm-search').value);
+      window.showToast('Gambar diupload!');
+    });
+
+    // Add prose block
+    document.getElementById('btn-add-prose')?.addEventListener('click', async () => {
+      const kind = document.getElementById('prose-kind').value;
+      const text = document.getElementById('prose-text').value.trim();
+      if (!text) return window.showToast('Isi teks blok baru terlebih dahulu.', false);
+      const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'add-prose',
+          addProse: { kind, text },
+          status: document.getElementById('page-status').value,
+          note: 'Tambah blok ' + kind,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menambah blok', false);
+      window.showToast('Blok baru ditambahkan!');
+      setTimeout(() => location.reload(), 500);
+    });
+
+    // SEO live counters & SERP preview
+    const tIn = document.getElementById('seo-title');
+    const dIn = document.getElementById('seo-desc');
+    const cIn = document.getElementById('seo-canonical');
+    const updateSeoPreview = () => {
+      document.getElementById('cnt-title').textContent = (tIn.value || '').length + ' karakter';
+      document.getElementById('cnt-desc').textContent = (dIn.value || '').length + ' karakter';
+      document.getElementById('serp-title').textContent = tIn.value || '(Judul halaman)';
+      document.getElementById('serp-desc').textContent = dIn.value || '(Deskripsi meta)';
+      document.getElementById('serp-url').textContent = cIn.value || '';
+    };
+    [tIn, dIn, cIn].forEach((el) => el?.addEventListener('input', () => { setDirty(true); updateSeoPreview(); }));
+    updateSeoPreview();
+
+    const getCommon = () => ({
+      status: document.getElementById('page-status').value,
+      note: document.getElementById('save-note').value,
+    });
+
+    async function saveBlocks() {
+      const blocks = Array.from(document.querySelectorAll('.block-item')).map((el) => {
+        const idx = Number(el.dataset.blockIdx);
+        const ed = el.querySelector('.block-rich');
+        const hrefEl = el.querySelector('.block-href');
+        const payload = {
+          index: idx,
+          html: ed.innerHTML,
+          text: ed.textContent.replace(/\s+/g, ' ').trim(),
+        };
+        if (hrefEl) payload.href = hrefEl.value;
+        return payload;
+      });
+      const media = Array.from(document.querySelectorAll('.media-card')).map((el) => ({
+        index: Number(el.dataset.mediaIdx),
+        src: el.querySelector('.media-src').value.trim(),
+        alt: el.querySelector('.media-alt').value,
+      }));
+      const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'blocks', blocks, media, ...getCommon() }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
+      setDirty(false);
+      window.showToast('Konten & media berhasil disimpan!');
+      previewFrame.contentWindow?.location.reload();
+    }
+
+    async function saveSeo() {
+      let jsonld;
+      try {
+        jsonld = JSON.parse(document.getElementById('seo-jsonld').value);
+      } catch {
+        return window.showToast('Format JSON-LD tidak valid!', false);
+      }
+      const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'seo',
+          category: document.getElementById('seo-cat').value,
+          seoPatch: {
+            title: tIn.value,
+            description: dIn.value,
+            canonical: cIn.value,
+            robots: document.getElementById('seo-robots').value,
+            ogTitle: document.getElementById('og-title').value,
+            ogDescription: document.getElementById('og-desc').value,
+            ogImage: document.getElementById('og-image').value,
+            twitterImage: document.getElementById('tw-image').value,
+            jsonld,
+          },
+          ...getCommon(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan SEO', false);
+      setDirty(false);
+      window.showToast('SEO & Meta berhasil disimpan!');
+    }
+
+    async function saveRaw() {
+      const metaRaw = document.getElementById('raw-meta').value;
+      try {
+        JSON.parse(metaRaw);
+      } catch {
+        return window.showToast('Format Meta JSON tidak valid!', false);
+      }
+      const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'raw',
+          html_content: document.getElementById('raw-html').value,
+          meta_json: metaRaw,
+          ...getCommon(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan HTML/JSON', false);
+      setDirty(false);
+      window.showToast('HTML & Meta JSON berhasil disimpan!');
+      setTimeout(() => location.reload(), 500);
+    }
+
+    document.getElementById('btn-save-top')?.addEventListener('click', () => {
+      if (activeTab === 'blocks' || activeTab === 'media') saveBlocks();
+      else if (activeTab === 'seo') saveSeo();
+      else if (activeTab === 'raw') saveRaw();
+    });
+
+    document.getElementById('seo-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveSeo();
+    });
+    document.getElementById('btn-save-raw')?.addEventListener('click', saveRaw);
+
+    document.getElementById('btn-refresh-raw-preview')?.addEventListener('click', async () => {
+      const res = await fetch('/api/admin/preview/' + encodeURIComponent(slug), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html_content: document.getElementById('raw-html').value }),
+      });
+      const html = await res.text();
+      previewFrame.srcdoc = html;
+      window.showToast('Preview diperbarui dari HTML mentah');
+    });
+
+    // Ctrl+S / Cmd+S shortcut
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        document.getElementById('btn-save-top')?.click();
+      }
+    });
+
+    // Restore revision
+    document.querySelectorAll('.btn-restore').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Kembalikan halaman ke versi revisi ini?')) return;
+        const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug) + '/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revisionId: btn.dataset.revId }),
+        });
+        const data = await res.json();
+        if (!res.ok) return window.showToast(data.error || 'Gagal restore', false);
+        window.showToast('Revisi berhasil dipulihkan!');
+        setTimeout(() => location.reload(), 550);
+      });
+    });
+
+    // Delete page
+    document.getElementById('btn-delete-page')?.addEventListener('click', async () => {
+      if (!confirm('Yakin hapus halaman /' + slug + '?')) return;
+      const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menghapus', false);
+      location.href = '/pages';
+    });
+  </script>
+</AdminLayout>

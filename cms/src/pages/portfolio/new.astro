@@ -1,0 +1,34 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import PortfolioEditor from '../../components/PortfolioEditor.astro';
+import { canEditPages, getSessionUser } from '../../lib/auth';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+---
+<AdminLayout title="Tambah Studi Kasus Baru" activeNav="portfolio" user={user}>
+  <a slot="actions" href="/portfolio" class="btn btn--sm">← Semua Studi Kasus</a>
+
+  <PortfolioEditor
+    mode="create"
+    item={{
+      slug: '',
+      title: '',
+      subtitle: '',
+      heroImage: 'assets/img/hcm/skincare-1.jpg',
+      question: '',
+      client: 'Nama Brand Klien',
+      category: 'Skincare & beauty',
+      service: 'Creative Visual',
+      platform: 'Shopee & TikTok Shop',
+      challenge: 'Jelaskan masalah atau tantangan awal brand sebelum ditangani HCM.',
+      middleImage: 'assets/img/hcm/skincare-2.jpg',
+      solution: 'Jelaskan strategi, eksekusi konten, atau optimasi iklan yang dikerjakan tim HCM.',
+      result: 'Jelaskan hasil terukur yang dicapai.',
+      gallery: [{ src: 'assets/img/hcm/skincare-1.jpg', alt: 'Visual 1' }],
+      status: 'published',
+      updatedAt: new Date().toISOString(),
+    }}
+  />
+</AdminLayout>

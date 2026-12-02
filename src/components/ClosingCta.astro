@@ -1,11 +1,11 @@
 ---
-import { SITE } from '../config/site';
-import { DICT, type Lang } from '../i18n';
+import { type Lang } from '../i18n';
+import { loadCmsRuntime } from '../lib/pages';
 import { makeUrl } from '../lib/url';
 
 interface Props { lang: Lang; base: string }
 const { lang, base } = Astro.props;
-const t = DICT[lang];
+const { site, dict: t } = await loadCmsRuntime(lang);
 const [before, accent, between, emphasis] = t.closing.title;
 ---
 <section class="cta" aria-labelledby="t-cta">
@@ -14,7 +14,7 @@ const [before, accent, between, emphasis] = t.closing.title;
     <div class="cta__side" data-reveal style="--d:.1s">
       <p class="lead">{t.closing.lead}</p>
       <a class="btn btn--papaye" href={makeUrl(base)(t.cta.href)} data-cta="contactez-nous">{t.cta.label}<span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M1 8h13M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
-      <p class="cta__direct"><a href={`https://wa.me/${SITE.wa}`} target="_blank" rel="noopener">WhatsApp {SITE.phone}</a></p>
+      <p class="cta__direct"><a href={`https://wa.me/${site.wa}`} target="_blank" rel="noopener">WhatsApp {site.phone}</a></p>
     </div>
   </div>
 </section>

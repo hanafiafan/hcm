@@ -1,0 +1,278 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canManageSystem, getSessionUser } from '../lib/auth';
+import { getPluginsConfig } from '../lib/plugins';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canManageSystem(user)) return Astro.redirect('/');
+
+const plugins = await getPluginsConfig();
+---
+<AdminLayout title="Plugin & Fitur Tambahan Website" activeNav="plugins" user={user}>
+  <button slot="actions" id="btn-save-plugins" type="button" class="btn btn--primary">Simpan Semua Pengaturan Plugin</button>
+
+  <div class="info-guide">
+    Pasang fitur tambahan website seperti <strong>Pixel Iklan &amp; Google Analytics</strong>, <strong>Banner Promo &amp; Tombol WA Melayang</strong>, <strong>Pengalihan Link</strong>, serta <strong>Backup Data</strong> tanpa perlu ubah kode.
+  </div>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab is-active" data-tab="tracking">1. Pelacakan &amp; Pixel Iklan</button>
+      <button type="button" class="tab" data-tab="widgets">2. Banner Promo &amp; Tombol WA</button>
+      <button type="button" class="tab" data-tab="redirects">3. Pengalihan URL ({plugins.redirects.length})</button>
+      <button type="button" class="tab" data-tab="backup">4. Backup &amp; Mode Perawatan</button>
+    </div>
+
+    <!-- TAB 1: TRACKING & PIXELS -->
+    <div class="tab-panel is-active" data-panel="tracking">
+      <div class="notice" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <span>Ingin melihat grafik kunjungan, klik WhatsApp, sumber trafik, &amp; status koneksi semua Pixel?</span>
+        <a href="/analytics" class="btn btn--sm btn--primary">Buka Laporan Analitik &amp; Pixel →</a>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="tr-ga4">ID Google Analytics 4 (GA4)</label>
+          <input class="input" id="tr-ga4" value={plugins.tracking.ga4Id} placeholder="Contoh: G-XXXXXXXXXX" />
+        </div>
+        <div class="field">
+          <label for="tr-ga4-prop">GA4 Property ID (Opsional, untuk tarik laporan)</label>
+          <input class="input" id="tr-ga4-prop" value={plugins.tracking.ga4PropertyId || ''} placeholder="Contoh: 412345678" />
+        </div>
+        <div class="field">
+          <label for="tr-meta">ID Meta / Facebook Pixel</label>
+          <input class="input" id="tr-meta" value={plugins.tracking.metaPixelId} placeholder="Contoh: 123456789012345" />
+        </div>
+        <div class="field">
+          <label for="tr-meta-tok">Access Token Meta Graph / CAPI (Opsional)</label>
+          <input class="input" id="tr-meta-tok" type="password" value={plugins.tracking.metaAccessToken || ''} placeholder="EAAG... (Token CAPI & Status Graph)" />
+        </div>
+        <div class="field">
+          <label for="tr-tt">ID TikTok Pixel</label>
+          <input class="input" id="tr-tt" value={plugins.tracking.tiktokPixelId} placeholder="Contoh: CXXXXXXXXXXXXXXXXX" />
+        </div>
+        <div class="field">
+          <label for="tr-tt-tok">Access Token TikTok Events API (Opsional)</label>
+          <input class="input" id="tr-tt-tok" type="password" value={plugins.tracking.tiktokAccessToken || ''} placeholder="Token server-side TikTok" />
+        </div>
+        <div class="field">
+          <label for="tr-clarity">ID Microsoft Clarity (Heatmap Gratis)</label>
+          <input class="input" id="tr-clarity" value={plugins.tracking.clarityId || ''} placeholder="Contoh: m9abc123xy" />
+        </div>
+        <div class="field">
+          <label for="tr-gads">ID Google Ads Tag (Opsional)</label>
+          <input class="input" id="tr-gads" value={plugins.tracking.googleAdsId || ''} placeholder="Contoh: AW-123456789" />
+        </div>
+        <div class="field">
+          <label for="tr-gsc">Kode Verifikasi Google Search Console (<code>content="..."</code>)</label>
+          <input class="input" id="tr-gsc" value={plugins.tracking.googleVerification} placeholder="Kode verifikasi dari Google Search Console" />
+        </div>
+        <div class="field">
+          <label for="tr-ga4-sa">JSON Service Account Google (Opsional untuk GA4 Data API)</label>
+          <textarea class="textarea textarea--mono" id="tr-ga4-sa" style="min-height:80px;" placeholder='Tempel isi file JSON Service Account Google Cloud...'>{plugins.tracking.ga4ServiceAccountJson || ''}</textarea>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="tr-head">Kode Tambahan di <code>&lt;head&gt;</code> (opsional)</label>
+          <textarea class="textarea textarea--mono" id="tr-head" style="min-height:140px;" placeholder="<!-- Misal script Clarity / Hotjar / Verifikasi Meta -->">{plugins.tracking.customHeadHtml}</textarea>
+        </div>
+        <div class="field">
+          <label for="tr-body">Kode Tambahan di Akhir <code>&lt;body&gt;</code> (opsional)</label>
+          <textarea class="textarea textarea--mono" id="tr-body" style="min-height:140px;" placeholder="<!-- Misal widget live chat tambahan -->">{plugins.tracking.customBodyHtml}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PROMO BAR & FLOATING WA -->
+    <div class="tab-panel" data-panel="widgets">
+      <div class="grid-2">
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Banner Pengumuman Atas (Promo Bar)</h2>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="pb-en" checked={plugins.promoBar.enabled} /> Aktifkan
+            </label>
+          </div>
+          <div class="postbox__body">
+            <div class="field"><label>Teks Pengumuman</label><input class="input" id="pb-text" value={plugins.promoBar.text} /></div>
+            <div class="grid-2">
+              <div class="field"><label>Teks Tombol Link</label><input class="input" id="pb-ltxt" value={plugins.promoBar.linkText} /></div>
+              <div class="field"><label>Tujuan Link</label><input class="input" id="pb-lhref" value={plugins.promoBar.linkHref} /></div>
+            </div>
+            <div class="field" style="margin-bottom:0;"><label>Warna Latar Banner</label><input class="input" id="pb-bg" type="color" value={plugins.promoBar.bgColor} style="height:38px;width:90px;padding:3px;" /></div>
+          </div>
+        </div>
+
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Tombol WhatsApp Melayang (Pojok Kanan Bawah)</h2>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="wa-en" checked={plugins.floatingWa.enabled} /> Aktifkan
+            </label>
+          </div>
+          <div class="postbox__body">
+            <div class="field"><label>Teks pada Tombol WA</label><input class="input" id="wa-lbl" value={plugins.floatingWa.label} /></div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Pesan Sapaan Otomatis di WhatsApp</label>
+              <textarea class="textarea" id="wa-pre" rows="3">{plugins.floatingWa.prefill}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: REDIRECTS -->
+    <div class="tab-panel" data-panel="redirects">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+        <div class="muted">Alihkan URL lama atau buat link singkat (misalnya <code>/promo</code> diarahkan ke <code>/bedah-brand</code>).</div>
+        <button id="btn-add-redir" type="button" class="btn">+ Tambah Aturan Pengalihan</button>
+      </div>
+      <div id="redir-root"></div>
+    </div>
+
+    <!-- TAB 4: BACKUP & MAINTENANCE -->
+    <div class="tab-panel" data-panel="backup">
+      <div class="grid-2">
+        <div class="postbox">
+          <div class="postbox__head"><h2>Backup &amp; Pulihkan Database Website</h2></div>
+          <div class="postbox__body">
+            <p class="muted" style="margin-top:0;">Unduh salinan lengkap seluruh 30 halaman, artikel, studi kasus, leads, dan pengaturan dalam satu file <code>.json</code>.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a href="/api/admin/backup" class="btn btn--primary">↓ Unduh Backup Lengkap (.JSON)</a>
+              <label class="btn" style="cursor:pointer;">
+                ↑ Pulihkan dari File Backup
+                <input id="bk-restore" type="file" accept="application/json,.json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Mode Perawatan (Maintenance Mode)</h2>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="mt-en" checked={plugins.maintenance.enabled} /> Aktifkan
+            </label>
+          </div>
+          <div class="postbox__body">
+            <p class="muted" style="margin-top:0;">Jika diaktifkan dan website di-build ulang, pengunjung akan melihat halaman pemberitahuan sementara.</p>
+            <div class="field"><label>Judul Pemberitahuan</label><input class="input" id="mt-title" value={plugins.maintenance.title} /></div>
+            <div class="field" style="margin-bottom:0;"><label>Pesan untuk Pengunjung</label><textarea class="textarea" id="mt-msg" rows="2">{plugins.maintenance.message}</textarea></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ initialRedirects: plugins.redirects }}>
+    const redirects = JSON.parse(JSON.stringify(initialRedirects || []));
+
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      const k = t.dataset.tab;
+      tabs.forEach((x) => x.classList.toggle('is-active', x === t));
+      panels.forEach((p) => p.classList.toggle('is-active', p.dataset.panel === k));
+    }));
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderRedirects() {
+      const root = document.getElementById('redir-root');
+      if (redirects.length === 0) {
+        root.innerHTML = '<p class="muted">Belum ada aturan pengalihan URL.</p>';
+        return;
+      }
+      root.innerHTML = redirects.map((r, i) => `
+        <div class="block-item" style="display:grid;grid-template-columns:1fr 30px 1fr auto;gap:8px;align-items:center;margin-bottom:8px;">
+          <input class="input rd-in" data-i="${i}" data-f="from" value="${esc(r.from)}" placeholder="Slug asal (mis: promo)" />
+          <span class="muted" style="text-align:center;">→</span>
+          <input class="input rd-in" data-i="${i}" data-f="to" value="${esc(r.to)}" placeholder="Tujuan (mis: /bedah-brand atau https://...)" />
+          <button type="button" class="btn btn--sm btn--danger rd-del" data-i="${i}">Hapus</button>
+        </div>
+      `).join('');
+
+      root.querySelectorAll('.rd-in').forEach((el) => el.addEventListener('input', () => {
+        redirects[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+      root.querySelectorAll('.rd-del').forEach((b) => b.addEventListener('click', () => {
+        redirects.splice(Number(b.dataset.i), 1);
+        renderRedirects();
+      }));
+    }
+
+    document.getElementById('btn-add-redir')?.addEventListener('click', () => {
+      redirects.push({ from: '', to: '/kontak' });
+      renderRedirects();
+    });
+
+    async function savePlugins() {
+      const payload = {
+        tracking: {
+          ga4Id: document.getElementById('tr-ga4').value.trim(),
+          ga4PropertyId: document.getElementById('tr-ga4-prop').value.trim(),
+          ga4ServiceAccountJson: document.getElementById('tr-ga4-sa').value.trim(),
+          metaPixelId: document.getElementById('tr-meta').value.trim(),
+          metaAccessToken: document.getElementById('tr-meta-tok').value.trim(),
+          tiktokPixelId: document.getElementById('tr-tt').value.trim(),
+          tiktokAccessToken: document.getElementById('tr-tt-tok').value.trim(),
+          clarityId: document.getElementById('tr-clarity').value.trim(),
+          googleAdsId: document.getElementById('tr-gads').value.trim(),
+          googleVerification: document.getElementById('tr-gsc').value.trim(),
+          customHeadHtml: document.getElementById('tr-head').value,
+          customBodyHtml: document.getElementById('tr-body').value,
+        },
+        promoBar: {
+          enabled: document.getElementById('pb-en').checked,
+          text: document.getElementById('pb-text').value.trim(),
+          linkText: document.getElementById('pb-ltxt').value.trim(),
+          linkHref: document.getElementById('pb-lhref').value.trim(),
+          bgColor: document.getElementById('pb-bg').value,
+        },
+        floatingWa: {
+          enabled: document.getElementById('wa-en').checked,
+          label: document.getElementById('wa-lbl').value.trim(),
+          prefill: document.getElementById('wa-pre').value.trim(),
+        },
+        redirects,
+        maintenance: {
+          enabled: document.getElementById('mt-en').checked,
+          title: document.getElementById('mt-title').value.trim(),
+          message: document.getElementById('mt-msg').value.trim(),
+        },
+      };
+
+      const res = await fetch('/api/admin/plugins', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan plugin', false);
+      window.showToast('Pengaturan Plugin & Fitur Web disimpan!');
+    }
+
+    document.getElementById('btn-save-plugins')?.addEventListener('click', savePlugins);
+
+    document.getElementById('bk-restore')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!confirm('Pulihkan isi database dari file backup "' + file.name + '"?')) return;
+      const text = await file.text();
+      const res = await fetch('/api/admin/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: text,
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal memulihkan backup', false);
+      window.showToast('Berhasil memulihkan ' + data.restoredPages + ' halaman!');
+      setTimeout(() => location.reload(), 700);
+    });
+
+    renderRedirects();
+  </script>
+</AdminLayout>

@@ -1,0 +1,304 @@
+---
+import type { ArticleData } from '../lib/articles';
+
+interface Props {
+  mode: 'create' | 'edit';
+  article: ArticleData;
+}
+
+const { mode, article } = Astro.props;
+const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/${article.coverImage}`;
+---
+<div class="wp-post-layout">
+  <!-- LEFT MAIN COLUMN: TITLE + WYSIWYG POST EDITOR + EXCERPT -->
+  <div>
+    <div class="postbox" style="margin-bottom:16px;">
+      <div class="postbox__body">
+        <div class="field">
+          <label for="art-title">Judul Artikel</label>
+          <input
+            class="input"
+            id="art-title"
+            style="font-size:18px;font-weight:700;padding:10px 12px;"
+            value={article.title}
+            placeholder="Contoh: 7 Cara Menaikkan Konversi Toko Shopee di 2026"
+            required
+          />
+        </div>
+
+        <div class="field" style="margin-bottom:0;">
+          <label for="art-slug">Permalink / URL Artikel</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="muted">https://hancreativemarketing.com/</span>
+            <input
+              class="input"
+              id="art-slug"
+              style="max-width:340px;"
+              value={article.slug}
+              readonly={mode === 'edit'}
+              placeholder="berita-judul-artikel"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="postbox" style="margin-bottom:16px;">
+      <div class="postbox__head">
+        <h2>Isi Artikel (Editor Visual)</h2>
+        <span class="muted">Subjudul <code>H2</code> otomatis menjadi Daftar Isi di halaman</span>
+      </div>
+      <div class="postbox__body" style="padding:0;">
+        <div class="wp-editor-box" style="border:none;">
+          <div class="wp-editor-toolbar" id="art-toolbar">
+            <button type="button" class="btn btn--sm" data-cmd="h2"><strong>H2 Subjudul</strong></button>
+            <button type="button" class="btn btn--sm" data-cmd="h3">H3 Sub-bab</button>
+            <button type="button" class="btn btn--sm" data-cmd="p">Paragraf</button>
+            <button type="button" class="btn btn--sm" data-cmd="bold"><strong>B</strong></button>
+            <button type="button" class="btn btn--sm" data-cmd="italic"><em>I</em></button>
+            <button type="button" class="btn btn--sm" data-cmd="ul">• List</button>
+            <button type="button" class="btn btn--sm" data-cmd="ol">1. Angka</button>
+            <button type="button" class="btn btn--sm" data-cmd="quote">“ Kutipan</button>
+            <button type="button" class="btn btn--sm" data-cmd="link">Link</button>
+            <button type="button" class="btn btn--sm" id="btn-insert-img">+ Gambar</button>
+            <button type="button" class="btn btn--sm" id="btn-insert-cta">+ Kotak CTA WA</button>
+          </div>
+          <div
+            id="art-body"
+            class="wp-editor-area"
+            contenteditable="true"
+            set:html={article.bodyHtml}
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head"><h2>Ringkasan (Excerpt &amp; Deskripsi Google)</h2></div>
+      <div class="postbox__body">
+        <textarea class="textarea" id="art-excerpt" rows="3" placeholder="Ringkasan singkat artikel yang tampil di halaman /berita dan hasil pencarian Google.">{article.excerpt}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PUBLISH SIDEBAR (Classic WordPress Publish Box) -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="postbox">
+      <div class="postbox__head"><h3>Terbitkan</h3></div>
+      <div class="postbox__body">
+        <div class="field">
+          <label for="art-status">Status Artikel</label>
+          <select class="select" id="art-status">
+            <option value="published" selected={article.status === 'published'}>Tayang (Published)</option>
+            <option value="draft" selected={article.status === 'draft'}>Draft (Belum Tayang)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="art-date">Tanggal Publikasi</label>
+          <input class="input" id="art-date" type="date" value={article.publishedDate} />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button id="btn-save-article" type="button" class="btn btn--primary" style="flex:1;padding:9px;">
+            {mode === 'create' ? 'Terbitkan Artikel' : 'Perbarui Artikel'}
+          </button>
+        </div>
+        {mode === 'edit' && (
+          <div style="margin-top:10px;text-align:center;">
+            <a href={`/pages/${article.slug}`} class="muted">Buka di Visual Studio / SEO Lanjutan →</a>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head"><h3>Kategori Berita</h3></div>
+      <div class="postbox__body">
+        <select class="select" id="art-cat">
+          <option value="Tips marketplace" selected={article.category === 'Tips marketplace'}>Tips marketplace</option>
+          <option value="Kabar HCM" selected={article.category === 'Kabar HCM'}>Kabar HCM</option>
+          <option value="Strategi iklan" selected={article.category === 'Strategi iklan'}>Strategi iklan</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="postbox">
+      <div class="postbox__head"><h3>Gambar Sampul (Featured Image)</h3></div>
+      <div class="postbox__body">
+        <img
+          id="art-cover-preview"
+          src={previewImg}
+          alt="Preview sampul"
+          style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:4px;border:1px solid var(--border);margin-bottom:10px;"
+        />
+        <input class="input" id="art-cover" value={article.coverImage} style="margin-bottom:8px;" />
+        <button id="btn-pick-cover" type="button" class="btn" style="width:100%;">Pilih / Upload Gambar Sampul</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MEDIA PICKER MODAL -->
+<div id="art-media-modal" class="modal-backdrop">
+  <div class="modal modal--wide">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:17px;">Pilih atau Upload Gambar</h2>
+      <div style="display:flex;gap:8px;">
+        <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+          + Upload Gambar Baru
+          <input id="amm-upload" type="file" accept="image/*" style="display:none;" />
+        </label>
+        <button id="amm-close" type="button" class="btn btn--sm">Tutup</button>
+      </div>
+    </div>
+    <div id="amm-grid" class="media-grid"></div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ mode }}>
+  const titleEl = document.getElementById('art-title');
+  const slugEl = document.getElementById('art-slug');
+  const bodyEl = document.getElementById('art-body');
+  const coverEl = document.getElementById('art-cover');
+  const coverPreview = document.getElementById('art-cover-preview');
+
+  if (mode === 'create') {
+    let manualSlug = false;
+    slugEl?.addEventListener('input', () => { manualSlug = true; });
+    titleEl?.addEventListener('input', () => {
+      if (manualSlug) return;
+      const base = (titleEl.value || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 56);
+      slugEl.value = base ? 'berita-' + base : '';
+    });
+  }
+
+  coverEl?.addEventListener('input', () => {
+    const v = coverEl.value.trim();
+    if (v) coverPreview.src = v.startsWith('/') ? v : '/' + v;
+  });
+
+  // Rich Editor Toolbar
+  document.querySelectorAll('#art-toolbar [data-cmd]').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      bodyEl.focus();
+      const cmd = btn.dataset.cmd;
+      if (cmd === 'h2') document.execCommand('formatBlock', false, '<h2>');
+      else if (cmd === 'h3') document.execCommand('formatBlock', false, '<h3>');
+      else if (cmd === 'p') document.execCommand('formatBlock', false, '<p>');
+      else if (cmd === 'quote') document.execCommand('formatBlock', false, '<blockquote>');
+      else if (cmd === 'bold') document.execCommand('bold');
+      else if (cmd === 'italic') document.execCommand('italic');
+      else if (cmd === 'ul') document.execCommand('insertUnorderedList');
+      else if (cmd === 'ol') document.execCommand('insertOrderedList');
+      else if (cmd === 'link') {
+        const href = prompt('Masukkan URL tujuan:', 'https://');
+        if (href) document.execCommand('createLink', false, href);
+      }
+    });
+  });
+
+  document.getElementById('btn-insert-cta')?.addEventListener('click', () => {
+    bodyEl.focus();
+    const ctaHtml = `<aside class="encart" aria-label="Konsultasi brand" data-reveal><span class="etoile encart__e" aria-hidden="true"></span><div class="encart__in"><p class="encart__t">Ingin toko Anda diaudit?</p><div class="encart__corps"><p class="encart__x">Mulai dari Bedah Brand gratis, lalu kami susun langkah yang paling masuk akal.</p><a class="btn btn--ligne btn--sm" href="https://wa.me/%%wa%%?text=Halo%20HCM%2C%20saya%20ingin%20konsultasi" target="_blank" rel="noopener">Hubungi kami</a></div></div></aside><p><br></p>`;
+    document.execCommand('insertHTML', false, ctaHtml);
+  });
+
+  // Media Picker
+  const modal = document.getElementById('art-media-modal');
+  const grid = document.getElementById('amm-grid');
+  let cachedMedia = [];
+  let pickPurpose = 'cover';
+
+  function renderGrid() {
+    grid.innerHTML = cachedMedia.map((m) => `
+      <div class="media-tile" data-url="${m.url}">
+        <img src="${m.url.startsWith('/') ? m.url : '/' + m.url}" alt="${m.name}" loading="lazy" />
+        <div class="media-tile__meta"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</div></div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('.media-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        const url = tile.dataset.url;
+        if (pickPurpose === 'cover') {
+          coverEl.value = url;
+          coverPreview.src = url.startsWith('/') ? url : '/' + url;
+        } else {
+          bodyEl.focus();
+          const imgSrc = url.startsWith('/') ? url : '/' + url;
+          document.execCommand('insertHTML', false, `<figure><img src="${url}" alt=""></figure><p></p>`);
+        }
+        modal.classList.remove('is-open');
+      });
+    });
+  }
+
+  async function openPicker(purpose) {
+    pickPurpose = purpose;
+    modal.classList.add('is-open');
+    if (cachedMedia.length === 0) {
+      const res = await fetch('/api/admin/media');
+      const data = await res.json();
+      cachedMedia = data.items || [];
+    }
+    renderGrid();
+  }
+
+  document.getElementById('btn-pick-cover')?.addEventListener('click', () => openPicker('cover'));
+  document.getElementById('btn-insert-img')?.addEventListener('click', () => openPicker('inline'));
+  document.getElementById('amm-close')?.addEventListener('click', () => modal.classList.remove('is-open'));
+
+  document.getElementById('amm-upload')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+    cachedMedia.unshift(data.item);
+    renderGrid();
+  });
+
+  // Save Article
+  async function saveArticle() {
+    const btn = document.getElementById('btn-save-article');
+    btn.disabled = true;
+    const payload = {
+      slug: slugEl.value.trim(),
+      title: titleEl.value.trim(),
+      excerpt: document.getElementById('art-excerpt').value.trim(),
+      publishedDate: document.getElementById('art-date').value,
+      category: document.getElementById('art-cat').value,
+      coverImage: coverEl.value.trim(),
+      bodyHtml: bodyEl.innerHTML,
+      status: document.getElementById('art-status').value,
+    };
+
+    try {
+      const res = await fetch('/api/admin/articles', {
+        method: mode === 'create' ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal menyimpan artikel');
+      window.showToast('Artikel berhasil disimpan & daftar berita diperbarui!');
+      if (mode === 'create') {
+        setTimeout(() => { location.href = '/articles/' + encodeURIComponent(data.slug); }, 550);
+      }
+    } catch (err) {
+      window.showToast(err.message, false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-save-article')?.addEventListener('click', saveArticle);
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveArticle(); }
+  });
+</script>

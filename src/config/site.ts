@@ -6,9 +6,9 @@
 export const SITE = {
   name: 'HCM',
   fullName: 'HAN Creative Marketing',
-  origin: 'https://hancreativemarketing.id',
+  origin: 'https://hancreativemarketing.com',
   /** Bare domain, used in e-mail addresses and sub-domains. */
-  domain: 'hancreativemarketing.id',
+  domain: 'hancreativemarketing.com',
   email: 'hancreativemarketing@gmail.com',
   phone: '+62 857-3205-2021',
   phoneIntl: '+62 857-3205-2021',
@@ -18,7 +18,7 @@ export const SITE = {
   copyrightYear: 2026,
   themeColor: '#1730FC',
   /** Cache-busting suffix appended to /assets/css|js URLs. */
-  assetVersion: 'hcm73',
+  assetVersion: 'hcm77',
   social: {
     instagram: 'https://www.instagram.com/hancreative.marketing/',
     tiktok: 'https://www.tiktok.com/@hancreative.marketing',

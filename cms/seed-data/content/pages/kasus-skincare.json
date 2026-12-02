@@ -1,0 +1,95 @@
+{
+  "lang": "id",
+  "title": "Serum & skincare | Studi Kasus HCM",
+  "description": "Foto produk serum dan skincare yang tampil premium dan terpercaya sejak sekilas di etalase marketplace.",
+  "canonical": "%%origin%%/kasus-skincare",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/kasus-skincare"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/kasus-skincare"
+    }
+  ],
+  "og": {
+    "type": "article",
+    "locale": "id_ID",
+    "title": "Serum & skincare | Studi Kasus HCM",
+    "description": "Foto produk serum dan skincare yang tampil premium dan terpercaya sejak sekilas di etalase marketplace.",
+    "url": "%%origin%%/kasus-skincare",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-projet.css?v=%%v%%",
+    "assets/css/p-variantes-cas.css?v=%%v%%",
+    "assets/css/p-variantes-pages.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Portofolio\",\n   \"item\": \"%%origin%%/portofolio\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 3,\n   \"name\": \"Serum & skincare\",\n   \"item\": \"%%origin%%/kasus-skincare\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "projet",
+    "data-variante": "allegee",
+    "data-type-page": "projet",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/hcm.js?v=%%v%%\" defer></script><script src=\"assets/js/p-projet.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {
+      "realisations": "true"
+    }
+  }
+}

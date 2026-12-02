@@ -1,0 +1,56 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canEditPages, getSessionUser } from '../../lib/auth';
+import { dbAll } from '../../lib/db';
+import { extractServicePage } from '../../lib/services';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const rows = await dbAll<{ slug: string; html_content: string; updated_at: string }>(
+  "SELECT slug, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
+);
+const items = rows.map(extractServicePage);
+---
+<AdminLayout title="Layanan HCM" activeNav="services" user={user}>
+  <a slot="actions" href="/pages/layanan" class="btn">Edit Halaman Induk /layanan</a>
+
+  <div class="info-guide">
+    Pilih salah satu dari 5 layanan utama di bawah untuk mengubah penawaran, sub-layanan, target hasil, atau gambar/video layanannya dengan mudah.
+  </div>
+
+  <div class="postbox">
+    <div class="postbox__head"><h2>5 Lini Layanan Utama ({items.length})</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Layanan</th>
+            <th>Sub-Layanan</th>
+            <th>Poin Hasil</th>
+            <th>Diperbarui</th>
+            <th style="text-align:right;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((svc) => (
+            <tr>
+              <td>
+                <a href={`/services/${svc.slug}`}><strong>{svc.title}</strong></a>
+                <div class="muted">{svc.leadText.slice(0, 100)}{svc.leadText.length > 100 ? '…' : ''}</div>
+              </td>
+              <td class="muted">{svc.subItems.length} item</td>
+              <td class="muted">{svc.outcomes.length} hasil</td>
+              <td class="muted">{svc.updatedAt.slice(0, 10)}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a class="btn btn--sm btn--primary" href={`/services/${svc.slug}`}>Ubah Layanan</a>
+                <a class="btn btn--sm" href={`/pages/${svc.slug}`}>Edit Tampilan Penuh</a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</AdminLayout>

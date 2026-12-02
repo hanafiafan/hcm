@@ -1,0 +1,205 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSessionUser } from '../../lib/auth';
+import { dbAll } from '../../lib/db';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+
+const pages = await dbAll<{
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  status: string;
+  updated_at: string;
+  updated_by: string;
+}>('SELECT slug, title, description, category, status, updated_at, updated_by FROM pages ORDER BY slug ASC');
+
+const categories = [
+  { key: 'utama', label: 'Beranda' },
+  { key: 'layanan', label: 'Layanan' },
+  { key: 'portofolio', label: 'Portofolio' },
+  { key: 'berita', label: 'Berita' },
+  { key: 'perusahaan', label: 'Perusahaan' },
+  { key: 'legal-utilitas', label: 'Legal & Utilitas' },
+];
+const initialCat = Astro.url.searchParams.get('cat') || '';
+---
+<AdminLayout title="Semua Halaman" activeNav="pages" user={user}>
+  <button slot="actions" id="btn-open-new" type="button" class="btn btn--primary">+ Buat Halaman Baru</button>
+
+  <div class="card">
+    <div class="cat-tabs" id="cat-tabs">
+      <button type="button" class={`cat-tab ${!initialCat ? 'is-active' : ''}`} data-cat="">
+        Semua ({pages.length})
+      </button>
+      {categories.map((c) => {
+        const count = pages.filter((p) => p.category === c.key).length;
+        return (
+          <button type="button" class={`cat-tab ${initialCat === c.key ? 'is-active' : ''}`} data-cat={c.key}>
+            {c.label} ({count})
+          </button>
+        );
+      })}
+    </div>
+
+    <div class="toolbar">
+      <input id="search-input" class="input" style="max-width:320px;" type="search" placeholder="Cari halaman, judul, deskripsi..." />
+      <select id="status-filter" class="select" style="max-width:160px;">
+        <option value="">Semua Status</option>
+        <option value="published">Published</option>
+        <option value="draft">Draft</option>
+      </select>
+      <span id="filter-count" class="muted" style="margin-left:auto;">{pages.length} halaman</span>
+    </div>
+
+    <div class="table-wrap">
+      <table id="pages-table">
+        <thead>
+          <tr>
+            <th>Halaman</th>
+            <th>Judul &amp; Meta Description</th>
+            <th>Kategori</th>
+            <th>Status</th>
+            <th>Diperbarui</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pages.map((p) => (
+            <tr
+              data-search={`${p.slug} ${p.title} ${p.description}`.toLowerCase()}
+              data-category={p.category}
+              data-status={p.status}
+            >
+              <td>
+                <a href={`/pages/${p.slug}`}><strong>{p.slug === 'index' ? '/ (Beranda)' : `/${p.slug}`}</strong></a>
+              </td>
+              <td style="max-width:440px;">
+                <div style="font-weight:600;">{p.title}</div>
+                <div class="muted">{p.description.slice(0, 100)}{p.description.length > 100 ? '...' : ''}</div>
+              </td>
+              <td><span class="badge badge--cat">{p.category}</span></td>
+              <td><span class={`badge badge--${p.status}`}>{p.status}</span></td>
+              <td class="muted">
+                {p.updated_at.slice(0, 10)}
+                <div>{p.updated_by}</div>
+              </td>
+              <td>
+                <div style="display:flex;gap:6px;">
+                  <a class="btn btn--sm btn--primary" href={`/pages/${p.slug}`}>Edit Elemen</a>
+                  <a class="btn btn--sm" href={`/pages/${p.slug}#media`}>Media</a>
+                  <a class="btn btn--sm" href={`/api/v1/pages/${p.slug}`} target="_blank">API</a>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="new-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-modal-title">
+    <div class="modal">
+      <h2 id="new-modal-title" style="margin:0 0 14px;font-size:17px;">Buat Halaman Baru</h2>
+      <form id="new-page-form">
+        <div class="field">
+          <label for="np-slug">Slug URL (tanpa garis miring)</label>
+          <input class="input" id="np-slug" name="slug" required placeholder="berita-strategi-tiktok-shop-2026" />
+        </div>
+        <div class="field">
+          <label for="np-title">Judul Halaman (Title Tag)</label>
+          <input class="input" id="np-title" name="title" required placeholder="Strategi TikTok Shop 2026 | Berita HCM" />
+        </div>
+        <div class="field">
+          <label for="np-desc">Meta Description</label>
+          <textarea class="textarea" id="np-desc" name="description" rows="2" placeholder="Ringkasan singkat untuk Google dan preview media sosial."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="np-cat">Kategori</label>
+            <select class="select" id="np-cat" name="category">
+              <option value="berita">berita</option>
+              <option value="portofolio">portofolio</option>
+              <option value="layanan">layanan</option>
+              <option value="perusahaan">perusahaan</option>
+              <option value="legal-utilitas">legal-utilitas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="np-tpl">Template Dasar</label>
+            <select class="select" id="np-tpl" name="templateSlug">
+              <option value="berita-5-kesalahan-toko-shopee">Template Artikel Berita</option>
+              <option value="kasus-skincare">Template Studi Kasus</option>
+              <option value="layanan-marketplace-ads">Template Detail Layanan</option>
+              <option value="">Kosong / Sederhana</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button id="btn-close-new" type="button" class="btn">Batal</button>
+          <button type="submit" class="btn btn--primary">Buat &amp; Edit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ initialCat }}>
+    const searchEl = document.getElementById('search-input');
+    const statusEl = document.getElementById('status-filter');
+    const catTabs = Array.from(document.querySelectorAll('#cat-tabs .cat-tab'));
+    const rows = Array.from(document.querySelectorAll('#pages-table tbody tr'));
+    const countEl = document.getElementById('filter-count');
+    let activeCat = initialCat || '';
+
+    function applyFilter() {
+      const q = (searchEl.value || '').trim().toLowerCase();
+      const st = statusEl.value;
+      let shown = 0;
+      for (const r of rows) {
+        const okQ = !q || r.dataset.search.includes(q);
+        const okC = !activeCat || r.dataset.category === activeCat;
+        const okS = !st || r.dataset.status === st;
+        const vis = okQ && okC && okS;
+        r.style.display = vis ? '' : 'none';
+        if (vis) shown++;
+      }
+      countEl.textContent = shown + ' halaman';
+    }
+
+    catTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeCat = tab.dataset.cat || '';
+        catTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
+        applyFilter();
+      });
+    });
+
+    searchEl?.addEventListener('input', applyFilter);
+    statusEl?.addEventListener('change', applyFilter);
+    applyFilter();
+
+    const modal = document.getElementById('new-modal');
+    if (new URLSearchParams(location.search).get('new') === '1') modal.classList.add('is-open');
+    document.getElementById('btn-open-new')?.addEventListener('click', () => modal.classList.add('is-open'));
+    document.getElementById('btn-close-new')?.addEventListener('click', () => modal.classList.remove('is-open'));
+
+    document.getElementById('new-page-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.currentTarget);
+      const payload = Object.fromEntries(fd.entries());
+      const res = await fetch('/api/admin/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        window.showToast(data.error || 'Gagal membuat halaman', false);
+        return;
+      }
+      location.href = '/pages/' + encodeURIComponent(data.slug);
+    });
+  </script>
+</AdminLayout>

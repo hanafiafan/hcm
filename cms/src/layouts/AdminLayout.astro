@@ -1,0 +1,296 @@
+---
+import '../styles/admin.css';
+import {
+  canEditPages,
+  canManageSystem,
+  canManageUsers,
+  normalizeRole,
+  ROLE_LABELS,
+  type AdminUser,
+} from '../lib/auth';
+import { getSiteConfig } from '../lib/tokens';
+import { dbAll } from '../lib/db';
+
+interface Props {
+  title: string;
+  activeNav:
+    | 'dashboard'
+    | 'checklist'
+    | 'leads'
+    | 'analytics'
+    | 'plugins'
+    | 'home-hero'
+    | 'articles'
+    | 'articles-new'
+    | 'portfolio'
+    | 'services'
+    | 'pages'
+    | 'media'
+    | 'structured'
+    | 'navigation'
+    | 'users'
+    | 'settings'
+    | 'integrations';
+  user: AdminUser;
+  focusMode?: boolean;
+}
+
+const { title, activeNav, user, focusMode = false } = Astro.props;
+const site = await getSiteConfig();
+const allPages = await dbAll<{ slug: string }>('SELECT slug FROM pages');
+const newLeadsRows = await dbAll<{ id: string }>("SELECT id FROM leads WHERE status = 'baru'");
+const newLeadsCount = newLeadsRows.length;
+const totalArticles = allPages.filter((p) => p.slug.startsWith('berita-')).length;
+const totalCases = allPages.filter((p) => p.slug.startsWith('kasus-')).length;
+const totalPages = allPages.length;
+const role = normalizeRole(user.role);
+const roleLabel = ROLE_LABELS[role];
+const isAdmin = canManageUsers(user);
+const isEditor = canEditPages(user);
+const isSystemAdmin = canManageSystem(user);
+
+const fontFaces = [
+  ['Cabinet Grotesk', 'CabinetGrotesk-400', 400],
+  ['Cabinet Grotesk', 'CabinetGrotesk-500', 500],
+  ['Cabinet Grotesk', 'CabinetGrotesk-700', 700],
+  ['Cabinet Grotesk', 'CabinetGrotesk-800', 800],
+]
+  .map(
+    ([fam, file, w]) =>
+      `@font-face{font-family:"${fam}";src:url("/assets/fonts/${file}.woff2") format("woff2");font-weight:${w};font-style:normal;font-display:swap}`,
+  )
+  .join('');
+---
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{title} — Admin HCM</title>
+  <style is:inline set:html={fontFaces} />
+</head>
+<body>
+  <!-- TOP ADMIN BAR (WordPress-style) -->
+  <header class="wp-adminbar">
+    <div class="wp-adminbar__left">
+      <button id="btn-sidebar-toggle" type="button" class="wp-bar-btn" title="Tampilkan / Sembunyikan Menu" aria-label="Menu">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+      </button>
+      <a href="/" class="wp-bar-site">
+        <span class="wp-bar-mark">HCM</span>
+        <strong>HAN Creative Marketing</strong>
+      </a>
+      <a href={site.origin} target="_blank" rel="noopener" class="wp-bar-link">Lihat Situs ↗</a>
+      <div class="wp-bar-dropdown">
+        <button type="button" class="wp-bar-btn" id="btn-quick-new">+ Baru ▾</button>
+        <div class="wp-bar-menu" id="quick-new-menu">
+          <a href="/articles/new">Artikel Berita</a>
+          {isEditor && <a href="/portfolio/new">Studi Kasus Portofolio</a>}
+          {isEditor && <a href="/pages?new=1">Halaman Web</a>}
+          <a href="/media">Upload Media</a>
+          {isAdmin && <a href="/users">Akun Pengguna</a>}
+        </div>
+      </div>
+    </div>
+
+    <div class="wp-adminbar__right">
+      {isEditor && (
+        <button id="btn-publish-global" type="button" class="wp-bar-publish">
+          Tayangkan ke Web
+        </button>
+      )}
+      <div class="wp-bar-user">
+        <span>Halo, <strong>{user.name}</strong></span>
+        <span class="wp-role-tag">{roleLabel}</span>
+      </div>
+      <button id="btn-logout" type="button" class="wp-bar-btn">Keluar</button>
+    </div>
+  </header>
+
+  <div id="cms-shell" class={`wp-shell ${focusMode ? 'is-collapsed' : ''}`}>
+    <!-- LEFT DARK WORDPRESS-STYLE SIDEBAR -->
+    <aside class="wp-sidebar" aria-label="Navigasi Admin">
+      <nav class="wp-menu">
+        <a class={`wp-menu__item ${activeNav === 'dashboard' ? 'is-active' : ''}`} href="/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Beranda Admin</span>
+        </a>
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'checklist' ? 'is-active' : ''}`} href="/checklist">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Checklist Data Asli</span>
+          </a>
+        )}
+
+        <div class="wp-menu__sep"></div>
+
+        <a class={`wp-menu__item ${activeNav === 'articles' ? 'is-active' : ''}`} href="/articles">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+          <span>Artikel / Berita</span>
+          <span class="wp-menu__count">{totalArticles}</span>
+        </a>
+        <a class={`wp-menu__sub ${activeNav === 'articles-new' ? 'is-active' : ''}`} href="/articles/new">
+          <span>+ Tambah Artikel</span>
+        </a>
+
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'portfolio' ? 'is-active' : ''}`} href="/portfolio">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+            <span>Portofolio / Kasus</span>
+            <span class="wp-menu__count">{totalCases}</span>
+          </a>
+        )}
+
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'services' ? 'is-active' : ''}`} href="/services">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/></svg>
+            <span>Layanan HCM</span>
+            <span class="wp-menu__count">5</span>
+          </a>
+        )}
+
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'pages' ? 'is-active' : ''}`} href="/pages">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg>
+            <span>Semua Halaman</span>
+            <span class="wp-menu__count">{totalPages}</span>
+          </a>
+        )}
+
+        <a class={`wp-menu__item ${activeNav === 'media' ? 'is-active' : ''}`} href="/media">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Media</span>
+        </a>
+
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'leads' ? 'is-active' : ''}`} href="/leads">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <span>Kotak Masuk Leads</span>
+            {newLeadsCount > 0 && <span class="wp-menu__count" style="background:var(--hcm-pink);">{newLeadsCount}</span>}
+          </a>
+        )}
+
+        {isEditor && (
+          <a class={`wp-menu__item ${activeNav === 'analytics' ? 'is-active' : ''}`} href="/analytics">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+            <span>Analitik &amp; Pixel</span>
+          </a>
+        )}
+
+        {isEditor && (
+          <>
+            <div class="wp-menu__sep"></div>
+            <div class="wp-menu__group-label">Elemen Web &amp; Tampilan</div>
+            <a class={`wp-menu__item ${activeNav === 'home-hero' ? 'is-active' : ''}`} href="/home-hero">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Hero &amp; Angka Beranda</span>
+            </a>
+            <a class={`wp-menu__item ${activeNav === 'structured' ? 'is-active' : ''}`} href="/structured">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>Testimoni, FAQ &amp; Tim</span>
+            </a>
+            <a class={`wp-menu__item ${activeNav === 'navigation' ? 'is-active' : ''}`} href="/navigation">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+              <span>Menu, CTA &amp; Footer</span>
+            </a>
+          </>
+        )}
+
+        {(isAdmin || isSystemAdmin) && (
+          <>
+            <div class="wp-menu__sep"></div>
+            <div class="wp-menu__group-label">Administrasi</div>
+          </>
+        )}
+
+        {isAdmin && (
+          <a class={`wp-menu__item ${activeNav === 'users' ? 'is-active' : ''}`} href="/users">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Pengguna &amp; Role</span>
+          </a>
+        )}
+
+        {isSystemAdmin && (
+          <>
+            <a class={`wp-menu__item ${activeNav === 'plugins' ? 'is-active' : ''}`} href="/plugins">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6M4.93 19.07l4.24-4.24M14.83 9.17l4.24-4.24"/></svg>
+              <span>Plugin &amp; Fitur Web</span>
+            </a>
+            <a class={`wp-menu__item ${activeNav === 'settings' ? 'is-active' : ''}`} href="/settings">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Pengaturan Brand</span>
+            </a>
+            <a class={`wp-menu__item ${activeNav === 'integrations' ? 'is-active' : ''}`} href="/integrations">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>API &amp; Webhook</span>
+            </a>
+          </>
+        )}
+      </nav>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="wp-main">
+      <div class="wp-page-head">
+        <h1 class="wp-page-head__title">{title}</h1>
+        <div class="wp-page-head__actions">
+          <slot name="actions" />
+        </div>
+      </div>
+
+      <main class="wp-body">
+        <slot />
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script is:inline>
+    window.showToast = function (msg, ok = true) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'toast is-show ' + (ok ? 'toast--ok' : 'toast--err');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove('is-show'), 3200);
+    };
+
+    document.getElementById('btn-sidebar-toggle')?.addEventListener('click', () => {
+      document.getElementById('cms-shell')?.classList.toggle('is-collapsed');
+    });
+
+    const quickBtn = document.getElementById('btn-quick-new');
+    const quickMenu = document.getElementById('quick-new-menu');
+    quickBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      quickMenu?.classList.toggle('is-open');
+    });
+    document.addEventListener('click', () => quickMenu?.classList.remove('is-open'));
+
+    document.getElementById('btn-logout')?.addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      location.href = '/login';
+    });
+
+    document.getElementById('btn-publish-global')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const old = btn.textContent;
+      btn.textContent = 'Memicu...';
+      try {
+        const res = await fetch('/api/admin/publish', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal');
+        window.showToast('Build webhook berhasil dipicu (' + data.status + ')');
+      } catch (err) {
+        window.showToast(err.message || 'Gagal memicu rebuild', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    });
+  </script>
+</body>
+</html>

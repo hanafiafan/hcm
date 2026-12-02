@@ -1,0 +1,168 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canEditPages, getSessionUser } from '../lib/auth';
+import { dbGet } from '../lib/db';
+import { extractHomeHero } from '../lib/home-hero';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
+
+const row = await dbGet<{ html_content: string }>("SELECT html_content FROM pages WHERE slug = 'index'");
+const data = row ? extractHomeHero(row.html_content) : null;
+---
+<AdminLayout title="Hero, Video Showreel & Angka Beranda" activeNav="home-hero" user={user}>
+  <a slot="actions" href="/pages/index" class="btn">Buka Tampilan Penuh Beranda →</a>
+  <button slot="actions" id="btn-save-hero" type="button" class="btn btn--primary">Simpan Perubahan Beranda</button>
+
+  {!data ? (
+    <div class="card">Halaman beranda belum tersedia.</div>
+  ) : (
+    <div>
+      <div class="info-guide">
+        Atur bagian paling atas website (Hero), video animasi Showreel, serta angka statistik (seperti <strong>+500 Brand</strong> &amp; <strong>+90 Talenta</strong>) tanpa risiko merusak animasi huruf.
+      </div>
+
+      <div class="grid-2">
+        <!-- HERO TEXT & MANIFEST -->
+        <div class="postbox">
+          <div class="postbox__head"><h2>Judul Utama &amp; Kalimat Pembuka</h2></div>
+          <div class="postbox__body">
+            <div class="field"><label>Teks Atas (Nama Brand)</label><input class="input" id="hh-lead" value={data.lead} /></div>
+            <div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:8px;">
+              <div class="field"><label>Kata Besar 1</label><input class="input" id="hh-w1" value={data.word1} /></div>
+              <div class="field"><label>Simbol</label><input class="input" id="hh-conn" value={data.connector} /></div>
+              <div class="field"><label>Kata Besar 2</label><input class="input" id="hh-w2" value={data.word2} /></div>
+            </div>
+            <div class="field">
+              <label>Kalimat Pengantar di Bawah Judul</label>
+              <textarea class="textarea" id="hh-manif" rows="3">{data.manifest}</textarea>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Kata yang Dicetak Miring/Script (pisahkan koma)</label>
+              <input class="input" id="hh-baila" value={data.bailaWords} placeholder="terukur, transparan, berbasis data" />
+            </div>
+          </div>
+        </div>
+
+        <!-- SHOWREEL VIDEO -->
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Video Showreel (Kartu Tengah Hero)</h2>
+            <label class="btn btn--sm btn--primary" style="cursor:pointer;">
+              + Upload Video / Poster
+              <input id="hh-upload-media" type="file" accept="video/mp4,video/webm,image/*" style="display:none;" />
+            </label>
+          </div>
+          <div class="postbox__body">
+            <div style="display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start;">
+              <img id="hh-poster-prev" src={`/${data.showreelPoster}`} alt="Poster Showreel" style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+              <div>
+                <div class="field"><label>Gambar Poster (Thumb)</label><input class="input" id="hh-poster" value={data.showreelPoster} /></div>
+                <div class="field"><label>Video Desktop (.mp4)</label><input class="input" id="hh-vdesk" value={data.showreelDesktop} /></div>
+                <div class="field" style="margin-bottom:0;"><label>Video HP / Mobile (.mp4)</label><input class="input" id="hh-vmob" value={data.showreelMobile} /></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 01: TENTANG & ANGKA STATISTIK -->
+      <div class="postbox" style="margin-top:16px;">
+        <div class="postbox__head"><h2>Bagian 01: Tentang HCM &amp; 4 Angka Statistik</h2></div>
+        <div class="postbox__body">
+          <div class="grid-2">
+            <div>
+              <div class="field"><label>Judul Bagian 01</label><input class="input" id="ab-head" value={data.aboutHeading} /></div>
+              <div class="field"><label>Kalimat Utama (Lead)</label><textarea class="textarea" id="ab-lead" rows="2">{data.aboutLead}</textarea></div>
+              <div class="field"><label>Paragraf Penjelasan</label><textarea class="textarea" id="ab-body" rows="3">{data.aboutBody}</textarea></div>
+            </div>
+            <div>
+              <strong style="display:block;margin-bottom:8px;">4 Angka Statistik Berjalan</strong>
+              <div id="stats-root"></div>
+              <strong style="display:block;margin:12px 0 8px;">4 Label Tag Fokus</strong>
+              <div id="tags-root"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )}
+
+  <script is:inline define:vars={{ initialData: data }}>
+    const state = JSON.parse(JSON.stringify(initialData));
+
+    function renderStatsAndTags() {
+      const sRoot = document.getElementById('stats-root');
+      sRoot.innerHTML = state.stats.map((s, i) => `
+        <div style="display:grid;grid-template-columns:64px 90px 1fr;gap:6px;margin-bottom:6px;">
+          <input class="input st-in" data-i="${i}" data-f="prefix" value="${s.prefix}" placeholder="+" />
+          <input class="input st-in" data-i="${i}" data-f="count" value="${s.count}" placeholder="500" />
+          <input class="input st-in" data-i="${i}" data-f="label" value="${s.label}" placeholder="Brand ditangani" />
+        </div>
+      `).join('');
+      sRoot.querySelectorAll('.st-in').forEach((el) => el.addEventListener('input', () => {
+        state.stats[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+
+      const tRoot = document.getElementById('tags-root');
+      tRoot.innerHTML = state.tags.map((t, i) => `
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:6px;margin-bottom:6px;">
+          <input class="input tg-in" data-i="${i}" data-f="label" value="${t.label}" />
+          <input class="input tg-in" data-i="${i}" data-f="value" value="${t.value}" />
+        </div>
+      `).join('');
+      tRoot.querySelectorAll('.tg-in').forEach((el) => el.addEventListener('input', () => {
+        state.tags[Number(el.dataset.i)][el.dataset.f] = el.value;
+      }));
+    }
+
+    document.getElementById('hh-upload-media')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const resJson = await res.json();
+      if (!res.ok) return window.showToast(resJson.error || 'Upload gagal', false);
+      const url = resJson.item.url;
+      if (/\.(mp4|webm)$/i.test(file.name)) {
+        document.getElementById('hh-vdesk').value = url;
+        document.getElementById('hh-vmob').value = url;
+        window.showToast('Video berhasil diupload dan dipasang!');
+      } else {
+        document.getElementById('hh-poster').value = url;
+        document.getElementById('hh-poster-prev').src = url;
+        window.showToast('Poster berhasil diupload dan dipasang!');
+      }
+    });
+
+    document.getElementById('btn-save-hero')?.addEventListener('click', async () => {
+      const payload = {
+        ...state,
+        lead: document.getElementById('hh-lead').value,
+        word1: document.getElementById('hh-w1').value,
+        connector: document.getElementById('hh-conn').value,
+        word2: document.getElementById('hh-w2').value,
+        manifest: document.getElementById('hh-manif').value,
+        bailaWords: document.getElementById('hh-baila').value,
+        showreelPoster: document.getElementById('hh-poster').value,
+        showreelDesktop: document.getElementById('hh-vdesk').value,
+        showreelMobile: document.getElementById('hh-vmob').value,
+        aboutHeading: document.getElementById('ab-head').value,
+        aboutLead: document.getElementById('ab-lead').value,
+        aboutBody: document.getElementById('ab-body').value,
+      };
+      const res = await fetch('/api/admin/home-hero', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const out = await res.json();
+      if (!res.ok) return window.showToast(out.error || 'Gagal menyimpan', false);
+      window.showToast('Hero, Showreel & Statistik Beranda disimpan!');
+    });
+
+    if (state) renderStatsAndTags();
+  </script>
+</AdminLayout>

@@ -1,0 +1,125 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import { canManageSystem, getSessionUser } from '../lib/auth';
+import { dbGet } from '../lib/db';
+import { getSiteConfig } from '../lib/tokens';
+
+const user = await getSessionUser(Astro.cookies);
+if (!user) return Astro.redirect('/login');
+if (!canManageSystem(user)) return Astro.redirect('/');
+
+const site = await getSiteConfig();
+const orgRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['organization']);
+const organization = orgRow?.value_json || '{}';
+---
+<AdminLayout title="Pengaturan Brand" activeNav="settings" user={user}>
+  <form id="settings-form">
+    <div class="card">
+      <h2 class="card__title">Identitas Brand &amp; Kontak Global (Token <code>%%...%%</code>)</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="s-name">Nama Singkat (<code>%%brand%%</code>)</label>
+          <input class="input" id="s-name" value={site.name} required />
+        </div>
+        <div class="field">
+          <label for="s-full">Nama Lengkap (<code>%%fullName%%</code>)</label>
+          <input class="input" id="s-full" value={site.fullName} required />
+        </div>
+        <div class="field">
+          <label for="s-origin">Origin URL Web Utama (<code>%%origin%%</code>)</label>
+          <input class="input" id="s-origin" value={site.origin} required />
+        </div>
+        <div class="field">
+          <label for="s-domain">Domain (<code>%%domain%%</code>)</label>
+          <input class="input" id="s-domain" value={site.domain} required />
+        </div>
+        <div class="field">
+          <label for="s-email">Email Resmi (<code>%%email%%</code>)</label>
+          <input class="input" id="s-email" type="email" value={site.email} required />
+        </div>
+        <div class="field">
+          <label for="s-wa">Nomor WhatsApp (tanpa +, <code>%%wa%%</code>)</label>
+          <input class="input" id="s-wa" value={site.wa} required />
+        </div>
+        <div class="field">
+          <label for="s-phone">Telepon Tampilan (<code>%%phone%%</code>)</label>
+          <input class="input" id="s-phone" value={site.phone} required />
+        </div>
+        <div class="field">
+          <label for="s-href">Telepon Href (<code>%%phoneHref%%</code>)</label>
+          <input class="input" id="s-href" value={site.phoneHref} required />
+        </div>
+        <div class="field">
+          <label for="s-ver">Asset Version Cache Buster (<code>%%v%%</code>)</label>
+          <input class="input" id="s-ver" value={site.assetVersion} required />
+        </div>
+        <div class="field">
+          <label for="s-color">Warna Utama Web</label>
+          <input class="input" id="s-color" value={site.themeColor} required />
+        </div>
+        <div class="field">
+          <label for="s-gtm">ID Google Tag Manager (opsional)</label>
+          <input class="input" id="s-gtm" value={site.gtmId || ''} placeholder="GTM-XXXXXXX" />
+        </div>
+        <div class="field">
+          <label for="s-ig">Instagram URL</label>
+          <input class="input" id="s-ig" value={site.social.instagram} />
+        </div>
+        <div class="field">
+          <label for="s-tt">TikTok URL</label>
+          <input class="input" id="s-tt" value={site.social.tiktok} />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card__title">Schema JSON-LD Organisasi</h2>
+      <div class="field">
+        <textarea class="textarea textarea--mono" id="s-org" style="min-height:220px;">{organization}</textarea>
+      </div>
+      <button type="submit" class="btn btn--primary">Simpan Pengaturan Brand</button>
+    </div>
+  </form>
+
+  <script is:inline>
+    document.getElementById('settings-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const orgRaw = document.getElementById('s-org').value;
+      try {
+        JSON.parse(orgRaw);
+      } catch {
+        return window.showToast('JSON-LD Organisasi tidak valid!', false);
+      }
+      const phone = document.getElementById('s-phone').value.trim();
+      const site = {
+        name: document.getElementById('s-name').value.trim(),
+        fullName: document.getElementById('s-full').value.trim(),
+        origin: document.getElementById('s-origin').value.trim().replace(/\/+$/, ''),
+        domain: document.getElementById('s-domain').value.trim(),
+        email: document.getElementById('s-email').value.trim(),
+        phone,
+        phoneIntl: phone,
+        phoneHref: document.getElementById('s-href').value.trim(),
+        wa: document.getElementById('s-wa').value.trim(),
+        foundedYear: 2016,
+        copyrightYear: 2026,
+        themeColor: document.getElementById('s-color').value.trim(),
+        gtmId: document.getElementById('s-gtm').value.trim(),
+        assetVersion: document.getElementById('s-ver').value.trim(),
+        social: {
+          instagram: document.getElementById('s-ig').value.trim(),
+          tiktok: document.getElementById('s-tt').value.trim(),
+        },
+      };
+
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site, organization: orgRaw }),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan pengaturan', false);
+      window.showToast('Pengaturan brand berhasil diperbarui!');
+    });
+  </script>
+</AdminLayout>

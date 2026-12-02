@@ -1,0 +1,100 @@
+{
+  "lang": "id",
+  "title": "Website | Layanan HCM",
+  "description": "Website yang cepat, aman, dan responsif: etalase digital yang bekerja 24/7 dan mengubah pengunjung jadi pelanggan.",
+  "canonical": "%%origin%%/layanan-website",
+  "alternates": [
+    {
+      "hreflang": "id",
+      "href": "%%origin%%/layanan-website"
+    },
+    {
+      "hreflang": "x-default",
+      "href": "%%origin%%/layanan-website"
+    }
+  ],
+  "og": {
+    "type": "website",
+    "locale": "id_ID",
+    "title": "Website | Layanan HCM",
+    "description": "Website yang cepat, aman, dan responsif: etalase digital yang bekerja 24/7 dan mengubah pengunjung jadi pelanggan.",
+    "url": "%%origin%%/layanan-website",
+    "image": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+    "imageWidth": "1200",
+    "imageHeight": "630",
+    "imageType": "image/jpeg",
+    "imageAlt": "HCM (HAN Creative Marketing), #YourGrowthPartner"
+  },
+  "twitterImage": "%%origin%%/assets/img/partage-hcm/hcm-banner.jpg",
+  "headBeforeIcon": [],
+  "icon": "assets/img/marque/favicon.png",
+  "iconType": "image/png",
+  "preload": [
+    {
+      "href": "assets/fonts/CabinetGrotesk-500.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "as": "script",
+      "href": "assets/js/hcm.js?v=%%v%%"
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-400.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/CabinetGrotesk-700.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    },
+    {
+      "href": "assets/fonts/ClashDisplay-600.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": ""
+    }
+  ],
+  "stylesheets": [
+    "assets/css/hcm.css?v=%%v%%",
+    "assets/css/p-expertise.css?v=%%v%%",
+    "assets/css/p-layanan-variasi.css?v=%%v%%",
+    "assets/css/p-engagements.css?v=%%v%%",
+    "assets/css/p-variantes-exp.css?v=%%v%%",
+    "assets/css/p-variantes-pages.css?v=%%v%%",
+    "assets/css/p-variantes.css?v=%%v%%",
+    "assets/css/p-variantes-lot4.css?v=%%v%%"
+  ],
+  "jsonld": [
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"FAQPage\",\n \"mainEntity\": [\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah website bisa dibuat cepat?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Bisa. Waktu pengerjaan bergantung pada jenis dan jumlah halaman. Hubungi kami untuk estimasi.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah website nyaman dibuka di HP?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Website dibangun responsif sehingga tampil rapi di desktop, tablet, dan HP.\"\n   }\n  },\n  {\n   \"@type\": \"Question\",\n   \"name\": \"Apakah SEO dan kecepatan ikut diperiksa?\",\n   \"acceptedAnswer\": {\n    \"@type\": \"Answer\",\n    \"text\": \"Ya. Setelah tayang, kecepatan, SEO, dan konversi diperiksa lalu diperbaiki agar pengunjung jadi pelanggan.\"\n   }\n  }\n ]\n}",
+    "{\n \"@context\": \"https://schema.org\",\n \"@type\": \"BreadcrumbList\",\n \"itemListElement\": [\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 1,\n   \"name\": \"Beranda\",\n   \"item\": \"%%origin%%/\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 2,\n   \"name\": \"Layanan\",\n   \"item\": \"%%origin%%/layanan\"\n  },\n  {\n   \"@type\": \"ListItem\",\n   \"position\": 3,\n   \"name\": \"Website\",\n   \"item\": \"%%origin%%/layanan-website\"\n  }\n ]\n}"
+  ],
+  "headTail": [],
+  "gdifilm": {
+    "data-gdifilm": "direct"
+  },
+  "rss": {
+    "title": "%%brand%%",
+    "href": "%%origin%%/rss.xml"
+  },
+  "body": {
+    "data-page": "expertise",
+    "data-metier": "web",
+    "data-variante": "allegee",
+    "data-type-page": "expertise",
+    "data-landing": "",
+    "data-outil": ""
+  },
+  "bodyScripts": "<script src=\"assets/js/p-expertise.js?v=%%v%%\" defer></script><script src=\"assets/js/hcm.js?v=%%v%%\" defer></script><script src=\"assets/js/p-variantes.js?v=%%v%%\" defer></script><script src=\"assets/js/p-deck.js?v=%%v%%\" defer></script>",
+  "headerAncres": false,
+  "current": {
+    "top": {
+      "expertises": "true"
+    },
+    "leaf": "expertise-web-innovation"
+  }
+}

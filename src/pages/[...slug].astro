@@ -1,15 +1,31 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { loadPages } from '../lib/pages';
+import { loadCmsRedirects, loadPages, type PageEntry } from '../lib/pages';
 
-export function getStaticPaths() {
-  return loadPages()
-    .map((page) => ({
+export async function getStaticPaths() {
+  const pages = await loadPages();
+  const existingSlugs = new Set(pages.map((p) => p.slug));
+  const cmsRedirects = (await loadCmsRedirects()).filter(
+    (r) => r.from && r.to && r.from !== 'layanan-web-konten' && !existingSlugs.has(r.from),
+  );
+
+  const pagePaths = pages.map((page) => ({
     params: { slug: page.slug || undefined },
-    props: { page },
+    props: { page, redirectTo: '' },
   }));
+
+  const redirectPaths = cmsRedirects.map((r) => ({
+    params: { slug: r.from },
+    props: { page: null as PageEntry | null, redirectTo: r.to },
+  }));
+
+  return [...pagePaths, ...redirectPaths];
 }
 
-const { page } = Astro.props;
+const { page, redirectTo } = Astro.props;
+const safeTarget = redirectTo.replace(/"/g, '&quot;');
+const redirectDoc = redirectTo
+  ? `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safeTarget}"><link rel="canonical" href="${safeTarget}"><title>Mengalihkan...</title></head><body><p>Mengalihkan ke <a href="${safeTarget}">${safeTarget}</a>...</p></body></html>`
+  : '';
 ---
-<BaseLayout meta={page.meta} main={page.main} />
+{redirectTo ? <Fragment set:html={redirectDoc} /> : <BaseLayout meta={page!.meta} main={page!.main} />}
