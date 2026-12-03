@@ -9,16 +9,26 @@ if (!user) return Astro.redirect('/login');
 if (!canEditPages(user)) return Astro.redirect('/');
 
 const slug = Astro.params.slug || '';
-const row = await dbGet<{ slug: string; html_content: string; updated_at: string }>(
-  'SELECT slug, html_content, updated_at FROM pages WHERE slug = ?',
+const row = await dbGet<{ slug: string; status: string; html_content: string; updated_at: string }>(
+  'SELECT slug, status, html_content, updated_at FROM pages WHERE slug = ?',
   [slug],
 );
 if (!row) return Astro.redirect('/services');
 const svc = extractServicePage(row);
 ---
 <AdminLayout title={`Ubah Layanan: ${svc.title}`} activeNav="services" user={user}>
-  <a slot="actions" href="/services" class="btn">← Semua Layanan</a>
-  <button slot="actions" id="btn-save-svc" type="button" class="btn btn--primary">Simpan Perubahan Layanan</button>
+  <a slot="actions" href="/services" class="btn btn--sm">← Semua Layanan</a>
+  <select slot="actions" id="svc-status" class="select" style="width:140px;">
+    <option value="published" selected={svc.status === 'published'}>Tayang</option>
+    <option value="draft" selected={svc.status === 'draft'}>Konsep (Draft)</option>
+  </select>
+  <button slot="actions" id="btn-save-svc-draft" type="button" class="btn">Simpan Draft</button>
+  <button slot="actions" id="btn-save-svc" type="button" class="btn btn--primary">Simpan &amp; Tayang</button>
+
+  <div id="svc-draft-banner" class="notice" style={`margin-bottom:14px;background:#fcf9e8;border:1px solid #ebd082;color:#8a5300;padding:10px 14px;border-radius:8px;display:${svc.status === 'draft' ? 'flex' : 'none'};justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;`}>
+    <span><strong>Status Konsep (Draft):</strong> Halaman layanan ini disimpan sebagai draft dan belum muncul di website publik.</span>
+    <span class="badge badge--draft">Draft</span>
+  </div>
 
   <div class="postbox" style="margin-bottom:16px;">
     <div class="postbox__head"><h2>Bagian Atas Layanan &amp; Video</h2></div>
@@ -194,12 +204,17 @@ const svc = extractServicePage(row);
       renderGrid();
     });
 
-    document.getElementById('btn-save-svc')?.addEventListener('click', async () => {
+    async function saveService(forceStatus) {
+      const stEl = document.getElementById('svc-status');
+      if (forceStatus && stEl) stEl.value = forceStatus;
+      const statusVal = stEl?.value === 'draft' ? 'draft' : 'published';
+
       const res = await fetch('/api/admin/services', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           slug,
+          status: statusVal,
           title: document.getElementById('svc-title').value,
           leadText: document.getElementById('svc-lead').value,
           heroVideo: document.getElementById('svc-video').value,
@@ -212,8 +227,13 @@ const svc = extractServicePage(row);
       });
       const data = await res.json();
       if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
-      window.showToast('Halaman layanan berhasil disimpan!');
-    });
+      const banner = document.getElementById('svc-draft-banner');
+      if (banner) banner.style.display = statusVal === 'draft' ? 'flex' : 'none';
+      window.showToast(statusVal === 'draft' ? 'Layanan disimpan sebagai Draft!' : 'Halaman layanan berhasil ditayangkan!');
+    }
+
+    document.getElementById('btn-save-svc-draft')?.addEventListener('click', () => saveService('draft'));
+    document.getElementById('btn-save-svc')?.addEventListener('click', () => saveService('published'));
 
     renderSubs();
     renderOutcomes();

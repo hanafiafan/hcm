@@ -138,6 +138,13 @@ const initialCat = Astro.url.searchParams.get('cat') || '';
             </select>
           </div>
         </div>
+        <div class="field">
+          <label for="np-status">Status Awal Halaman</label>
+          <select class="select" id="np-status" name="status">
+            <option value="draft" selected>Simpan sebagai Konsep (Draft) dulu</option>
+            <option value="published">Langsung Tayang (Published)</option>
+          </select>
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
           <button id="btn-close-new" type="button" class="btn">Batal</button>
           <button type="submit" class="btn btn--primary">Buat &amp; Edit</button>

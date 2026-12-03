@@ -8,8 +8,8 @@ import { jsonErr, jsonOk } from '../../../lib/response';
 export const GET: APIRoute = async ({ cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
-  const rows = await dbAll<{ slug: string; html_content: string; updated_at: string }>(
-    "SELECT slug, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
+  const rows = await dbAll<{ slug: string; status: string; html_content: string; updated_at: string }>(
+    "SELECT slug, status, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
   );
   return jsonOk({ ok: true, items: rows.map(extractServicePage) });
 };
@@ -25,8 +25,8 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
     const slug = String(body.slug || '').trim();
     if (!slug) return jsonErr('Slug layanan wajib diisi.', 400);
 
-    const existing = await dbGet<{ title: string; description: string; meta_json: string; html_content: string }>(
-      'SELECT title, description, meta_json, html_content FROM pages WHERE slug = ?',
+    const existing = await dbGet<{ title: string; description: string; status: string; meta_json: string; html_content: string }>(
+      'SELECT title, description, status, meta_json, html_content FROM pages WHERE slug = ?',
       [slug],
     );
     if (!existing) return jsonErr('Halaman layanan tidak ditemukan.', 404);
@@ -58,9 +58,16 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
       homeHtml,
     );
 
+    const nextStatus =
+      body.status === 'draft'
+        ? 'draft'
+        : body.status === 'published'
+          ? 'published'
+          : existing.status || 'published';
+
     await dbRun(
-      'UPDATE pages SET description = ?, meta_json = ?, html_content = ?, updated_at = ?, updated_by = ? WHERE slug = ?',
-      [String(body.leadText || existing.description).trim(), edited.metaJson, edited.htmlContent, now, user.email, slug],
+      'UPDATE pages SET description = ?, status = ?, meta_json = ?, html_content = ?, updated_at = ?, updated_by = ? WHERE slug = ?',
+      [String(body.leadText || existing.description).trim(), nextStatus, edited.metaJson, edited.htmlContent, now, user.email, slug],
     );
     await logActivity(user.email, 'update_page', slug, `Memperbarui layanan ${body.title}`);
     return jsonOk({ ok: true });

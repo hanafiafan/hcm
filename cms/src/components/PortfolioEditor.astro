@@ -9,6 +9,11 @@ interface Props {
 const { mode, item } = Astro.props;
 const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
 ---
+<div id="cs-draft-banner" class="notice" style={`margin-bottom:14px;background:#fcf9e8;border:1px solid #ebd082;color:#8a5300;padding:10px 14px;border-radius:8px;display:${item.status === 'draft' ? 'flex' : 'none'};justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;`}>
+  <span><strong>Status Konsep (Draft):</strong> Studi kasus ini tersimpan sebagai draft dan belum tampil di halaman <code>/portofolio</code>.</span>
+  <span class="badge badge--draft">Draft</span>
+</div>
+
 <div class="wp-post-layout">
   <div>
     <div class="postbox" style="margin-bottom:16px;">
@@ -93,9 +98,14 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
             <option value="draft" selected={item.status === 'draft'}>Draft</option>
           </select>
         </div>
-        <button id="btn-save-cs" type="button" class="btn btn--primary" style="width:100%;padding:9px;">
-          {mode === 'create' ? 'Terbitkan Studi Kasus' : 'Simpan Perubahan'}
-        </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="btn-save-cs-draft" type="button" class="btn" style="padding:9px 8px;">
+            Simpan Draft
+          </button>
+          <button id="btn-save-cs" type="button" class="btn btn--primary" style="padding:9px 8px;">
+            {mode === 'create' ? 'Tayangkan' : 'Simpan & Tayang'}
+          </button>
+        </div>
         {mode === 'edit' && (
           <div style="margin-top:10px;text-align:center;">
             <a href={`/pages/${item.slug}`} class="muted">Buka di Visual Studio / SEO →</a>
@@ -259,7 +269,11 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
     renderGrid();
   });
 
-  document.getElementById('btn-save-cs')?.addEventListener('click', async () => {
+  async function saveCaseStudy(forceStatus) {
+    const stEl = document.getElementById('cs-status');
+    if (forceStatus && stEl) stEl.value = forceStatus;
+    const statusVal = stEl?.value === 'draft' ? 'draft' : 'published';
+
     const payload = {
       slug: slugEl.value.trim(),
       title: titleEl.value.trim(),
@@ -275,7 +289,7 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
       heroImage: document.getElementById('cs-hero-img').value.trim(),
       middleImage: document.getElementById('cs-mid-img').value.trim(),
       gallery,
-      status: document.getElementById('cs-status').value,
+      status: statusVal,
     };
 
     const res = await fetch('/api/admin/portfolio', {
@@ -285,8 +299,17 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
     });
     const data = await res.json();
     if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan studi kasus', false);
-    window.showToast('Studi kasus berhasil disimpan!');
+
+    const banner = document.getElementById('cs-draft-banner');
+    if (banner) banner.style.display = statusVal === 'draft' ? 'flex' : 'none';
+    window.showToast(statusVal === 'draft' ? 'Studi kasus disimpan sebagai Draft!' : 'Studi kasus berhasil ditayangkan!');
     if (mode === 'create') setTimeout(() => { location.href = '/portfolio/' + encodeURIComponent(data.slug); }, 500);
+  }
+
+  document.getElementById('btn-save-cs-draft')?.addEventListener('click', () => saveCaseStudy('draft'));
+  document.getElementById('btn-save-cs')?.addEventListener('click', () => saveCaseStudy('published'));
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveCaseStudy(); }
   });
 
   renderGallery();

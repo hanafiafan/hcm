@@ -17,6 +17,7 @@ export interface ServiceOutcomeItem {
 
 export interface ServicePageData {
   slug: string;
+  status?: string;
   title: string;
   leadHtml: string;
   leadText: string;
@@ -34,6 +35,7 @@ function escapeHtml(s: string): string {
 
 export function extractServicePage(row: {
   slug: string;
+  status?: string;
   html_content: string;
   updated_at: string;
 }): ServicePageData {
@@ -77,6 +79,7 @@ export function extractServicePage(row: {
 
   return {
     slug: row.slug,
+    status: row.status || 'published',
     title,
     leadHtml,
     leadText,
@@ -92,7 +95,7 @@ export function extractServicePage(row: {
 export function applyServicePageEdits(
   html: string,
   metaJsonStr: string,
-  data: Omit<ServicePageData, 'slug' | 'leadHtml' | 'updatedAt'>,
+  data: Omit<ServicePageData, 'slug' | 'status' | 'leadHtml' | 'updatedAt'>,
   syncLogosFromHtml?: string,
 ): { htmlContent: string; metaJson: string } {
   const $ = cheerio.load(html, null, false);

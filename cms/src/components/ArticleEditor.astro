@@ -9,6 +9,11 @@ interface Props {
 const { mode, article } = Astro.props;
 const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/${article.coverImage}`;
 ---
+<div id="art-draft-banner" class="notice" style={`margin-bottom:14px;background:#fcf9e8;border:1px solid #ebd082;color:#8a5300;padding:10px 14px;border-radius:8px;display:${article.status === 'draft' ? 'flex' : 'none'};justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;`}>
+  <span><strong>Status Konsep (Draft):</strong> Artikel ini tersimpan sebagai draft dan belum muncul di website publik maupun halaman <code>/berita</code>.</span>
+  <span class="badge badge--draft">Draft</span>
+</div>
+
 <div class="wp-post-layout">
   <!-- LEFT MAIN COLUMN: TITLE + WYSIWYG POST EDITOR + EXCERPT -->
   <div>
@@ -100,9 +105,12 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
           <label for="art-date">Tanggal Publikasi</label>
           <input class="input" id="art-date" type="date" value={article.publishedDate} />
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;">
-          <button id="btn-save-article" type="button" class="btn btn--primary" style="flex:1;padding:9px;">
-            {mode === 'create' ? 'Terbitkan Artikel' : 'Perbarui Artikel'}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+          <button id="btn-save-article-draft" type="button" class="btn" style="padding:9px 8px;">
+            Simpan Draft
+          </button>
+          <button id="btn-save-article" type="button" class="btn btn--primary" style="padding:9px 8px;">
+            {mode === 'create' ? 'Tayangkan' : 'Simpan & Tayang'}
           </button>
         </div>
         {mode === 'edit' && (
@@ -267,9 +275,16 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
   });
 
   // Save Article
-  async function saveArticle() {
-    const btn = document.getElementById('btn-save-article');
-    btn.disabled = true;
+  async function saveArticle(forceStatus) {
+    const statusEl = document.getElementById('art-status');
+    if (forceStatus && statusEl) statusEl.value = forceStatus;
+    const statusVal = statusEl?.value === 'draft' ? 'draft' : 'published';
+
+    const btnPub = document.getElementById('btn-save-article');
+    const btnDraft = document.getElementById('btn-save-article-draft');
+    if (btnPub) btnPub.disabled = true;
+    if (btnDraft) btnDraft.disabled = true;
+
     const payload = {
       slug: slugEl.value.trim(),
       title: titleEl.value.trim(),
@@ -278,7 +293,7 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
       category: document.getElementById('art-cat').value,
       coverImage: coverEl.value.trim(),
       bodyHtml: bodyEl.innerHTML,
-      status: document.getElementById('art-status').value,
+      status: statusVal,
     };
 
     try {
@@ -289,14 +304,23 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menyimpan artikel');
-      window.showToast('Artikel berhasil disimpan & daftar berita diperbarui!');
+
+      const banner = document.getElementById('art-draft-banner');
+      if (banner) banner.style.display = statusVal === 'draft' ? 'flex' : 'none';
+
+      window.showToast(
+        statusVal === 'draft'
+          ? 'Artikel disimpan sebagai Draft (belum tayang)!'
+          : 'Artikel berhasil ditayangkan & daftar berita diperbarui!',
+      );
       if (mode === 'create') {
         setTimeout(() => { location.href = '/articles/' + encodeURIComponent(data.slug); }, 550);
       }
     } catch (err) {
       window.showToast(err.message, false);
     } finally {
-      btn.disabled = false;
+      if (btnPub) btnPub.disabled = false;
+      if (btnDraft) btnDraft.disabled = false;
     }
   }
 
@@ -311,7 +335,8 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
   bodyEl?.addEventListener('input', updateWordCount);
   updateWordCount();
 
-  document.getElementById('btn-save-article')?.addEventListener('click', saveArticle);
+  document.getElementById('btn-save-article-draft')?.addEventListener('click', () => saveArticle('draft'));
+  document.getElementById('btn-save-article')?.addEventListener('click', () => saveArticle('published'));
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveArticle(); }
   });

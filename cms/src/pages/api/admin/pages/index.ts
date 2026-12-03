@@ -17,6 +17,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       description?: string;
       category?: string;
       templateSlug?: string;
+      status?: 'published' | 'draft';
     };
 
     const rawSlug = (body.slug || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '');
@@ -96,10 +97,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       htmlContent = `<main id="contenu">\n  <section class="sec papier"><div class="wrap"><h1>${title}</h1><p>${description || 'Konten halaman baru.'}</p></div></section>\n</main>`;
     }
 
+    const initialStatus = body.status === 'published' ? 'published' : 'draft';
     const now = new Date().toISOString();
     await dbRun(
       'INSERT INTO pages (slug, title, description, lang, category, status, meta_json, html_content, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [rawSlug, title, description, 'id', category, 'draft', JSON.stringify(metaObj, null, 2), htmlContent, now, user.email],
+      [rawSlug, title, description, 'id', category, initialStatus, JSON.stringify(metaObj, null, 2), htmlContent, now, user.email],
     );
     await logActivity(user.email, 'create_page', rawSlug, `Membuat halaman baru (${category})`);
 

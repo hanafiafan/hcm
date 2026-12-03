@@ -8,8 +8,8 @@ const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
 if (!canEditPages(user)) return Astro.redirect('/');
 
-const rows = await dbAll<{ slug: string; html_content: string; updated_at: string }>(
-  "SELECT slug, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
+const rows = await dbAll<{ slug: string; status: string; html_content: string; updated_at: string }>(
+  "SELECT slug, status, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
 );
 const items = rows.map(extractServicePage);
 
@@ -58,6 +58,7 @@ const serviceShapes: Record<string, { bg: string; color: string; svg: string }> 
         <thead>
           <tr>
             <th>Nama Layanan</th>
+            <th>Status</th>
             <th>Sub-Layanan</th>
             <th>Poin Hasil</th>
             <th>Diperbarui</th>
@@ -79,6 +80,11 @@ const serviceShapes: Record<string, { bg: string; color: string; svg: string }> 
                       <div class="muted">{svc.leadText.slice(0, 96)}{svc.leadText.length > 96 ? '…' : ''}</div>
                     </div>
                   </div>
+                </td>
+                <td>
+                  <span class={`badge badge--${svc.status || 'published'}`}>
+                    {svc.status === 'draft' ? 'Konsep' : 'Tayang'}
+                  </span>
                 </td>
                 <td class="muted">{svc.subItems.length} item</td>
                 <td class="muted">{svc.outcomes.length} hasil</td>

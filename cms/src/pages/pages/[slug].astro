@@ -58,15 +58,21 @@ const groupedSections = sections.map((sec) => ({
   <a slot="actions" href="/pages" class="btn btn--sm">← Semua Halaman</a>
   <button slot="actions" id="btn-toggle-split" type="button" class="btn btn--sm is-active">Layar Ganda</button>
   <button slot="actions" id="btn-reset-dirty" type="button" class="btn btn--sm" style="display:none;">Batalkan Perubahan</button>
-  <button slot="actions" id="btn-save-top" type="button" class="btn btn--primary">Simpan Perubahan (Ctrl+S)</button>
+  <button slot="actions" id="btn-save-draft" type="button" class="btn">Simpan Draft</button>
+  <button slot="actions" id="btn-save-top" type="button" class="btn btn--primary">Simpan &amp; Tayang (Ctrl+S)</button>
   <a slot="actions" href={liveUrl} target="_blank" rel="noopener" class="btn btn--sm">Lihat Web ↗</a>
+
+  <div id="page-draft-banner" class="notice" style={`margin-bottom:14px;background:#fcf9e8;border:1px solid #ebd082;color:#8a5300;padding:10px 14px;border-radius:8px;display:${page.status === 'draft' ? 'flex' : 'none'};justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;`}>
+    <span><strong>Mode Konsep (Draft):</strong> Perubahan halaman ini tersimpan sebagai draft dan tidak muncul di build website publik sampai Anda menayangkannya.</span>
+    <span class="badge badge--draft">Konsep / Draft</span>
+  </div>
 
   <div class="card" style="margin-bottom:14px;padding:14px 18px;">
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:16px;">{slug === 'index' ? '/ (Beranda)' : `/${slug}`}</strong>
-          <span class={`badge badge--${page.status}`}>{page.status === 'published' ? 'Tayang' : 'Konsep'}</span>
+          <span id="page-status-badge" class={`badge badge--${page.status}`}>{page.status === 'published' ? 'Tayang' : 'Konsep'}</span>
           <span class="badge badge--cat">{page.category}</span>
           <span id="dirty-badge" class="badge badge--dirty" style="display:none;">● Belum disimpan</span>
         </div>
@@ -746,7 +752,8 @@ const groupedSections = sections.map((sec) => ({
       const data = await res.json();
       if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
       setDirty(false);
-      window.showToast('Konten & media berhasil disimpan!');
+      syncStatusUi();
+      window.showToast(document.getElementById('page-status').value === 'draft' ? 'Halaman disimpan sebagai Draft!' : 'Konten & media berhasil ditayangkan!');
       previewFrame.contentWindow?.location.reload();
     }
 
@@ -780,6 +787,7 @@ const groupedSections = sections.map((sec) => ({
       const data = await res.json();
       if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan SEO', false);
       setDirty(false);
+      syncStatusUi();
       window.showToast('SEO & Meta berhasil disimpan!');
     }
 
@@ -807,11 +815,27 @@ const groupedSections = sections.map((sec) => ({
       setTimeout(() => location.reload(), 500);
     }
 
-    document.getElementById('btn-save-top')?.addEventListener('click', () => {
+    function syncStatusUi() {
+      const st = document.getElementById('page-status')?.value === 'draft' ? 'draft' : 'published';
+      const badge = document.getElementById('page-status-badge');
+      const banner = document.getElementById('page-draft-banner');
+      if (badge) {
+        badge.className = 'badge badge--' + st;
+        badge.textContent = st === 'published' ? 'Tayang' : 'Konsep';
+      }
+      if (banner) banner.style.display = st === 'draft' ? 'flex' : 'none';
+    }
+
+    function triggerSave(forceStatus) {
+      const stEl = document.getElementById('page-status');
+      if (forceStatus && stEl) stEl.value = forceStatus;
       if (activeTab === 'blocks' || activeTab === 'media') saveBlocks();
       else if (activeTab === 'seo') saveSeo();
       else if (activeTab === 'raw') saveRaw();
-    });
+    }
+
+    document.getElementById('btn-save-draft')?.addEventListener('click', () => triggerSave('draft'));
+    document.getElementById('btn-save-top')?.addEventListener('click', () => triggerSave('published'));
 
     document.getElementById('seo-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -830,11 +854,11 @@ const groupedSections = sections.map((sec) => ({
       window.showToast('Preview diperbarui dari HTML mentah');
     });
 
-    // Ctrl+S / Cmd+S shortcut
+    // Ctrl+S / Cmd+S shortcut (simpan sesuai status dropdown saat ini)
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        document.getElementById('btn-save-top')?.click();
+        triggerSave();
       }
     });
 

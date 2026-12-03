@@ -54,9 +54,10 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
     slug: string;
     title: string;
     description: string;
+    status: string;
     meta_json: string;
     html_content: string;
-  }>('SELECT slug, title, description, meta_json, html_content FROM pages WHERE slug = ?', [slug]);
+  }>('SELECT slug, title, description, status, meta_json, html_content FROM pages WHERE slug = ?', [slug]);
 
   if (!existing) return jsonErr('Halaman tidak ditemukan', 404);
 
@@ -148,7 +149,12 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
       if (typeof nextMeta.description === 'string') nextDesc = nextMeta.description;
     }
 
-    const nextStatus = body.status === 'draft' ? 'draft' : 'published';
+    const nextStatus =
+      body.status === 'draft'
+        ? 'draft'
+        : body.status === 'published'
+          ? 'published'
+          : existing.status || 'published';
     const nextMetaStr = JSON.stringify(nextMeta, null, 2);
 
     await dbRun(
