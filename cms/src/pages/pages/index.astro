@@ -88,10 +88,20 @@ const initialCat = Astro.url.searchParams.get('cat') || '';
                 <div>{p.updated_by}</div>
               </td>
               <td>
-                <div style="display:flex;gap:6px;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <a class="btn btn--sm btn--primary" href={`/pages/${p.slug}`}>Edit Elemen</a>
                   <a class="btn btn--sm" href={`/pages/${p.slug}#media`}>Media</a>
-                  <a class="btn btn--sm" href={`/api/v1/pages/${p.slug}`} target="_blank">API</a>
+                  <a class="btn btn--sm" href={`/api/admin/preview/${p.slug}`} target="_blank" rel="noopener">Pratinjau ↗</a>
+                  {p.slug !== 'index' && p.slug !== '404' && (
+                    <button
+                      type="button"
+                      class="btn btn--sm btn-toggle-st"
+                      data-slug={p.slug}
+                      data-next={p.status === 'published' ? 'draft' : 'published'}
+                    >
+                      {p.status === 'published' ? 'Jadikan Draft' : 'Tayangkan'}
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>
@@ -208,6 +218,22 @@ const initialCat = Astro.url.searchParams.get('cat') || '';
         return;
       }
       location.href = '/pages/' + encodeURIComponent(data.slug);
+    });
+
+    document.querySelectorAll('.btn-toggle-st').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const slug = btn.dataset.slug;
+        const nextStatus = btn.dataset.next;
+        const res = await fetch('/api/admin/pages/' + encodeURIComponent(slug), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus, note: 'Ubah status dari daftar halaman' }),
+        });
+        const data = await res.json();
+        if (!res.ok) return window.showToast(data.error || 'Gagal mengubah status', false);
+        window.showToast(nextStatus === 'draft' ? 'Halaman diubah menjadi Draft.' : 'Halaman ditayangkan!');
+        setTimeout(() => location.reload(), 450);
+      });
     });
   </script>
 </AdminLayout>

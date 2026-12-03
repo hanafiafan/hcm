@@ -20,6 +20,8 @@ const rows = await dbAll<{
 const portPage = await dbGet<{ html_content: string }>("SELECT html_content FROM pages WHERE slug = 'portofolio'");
 const beforeAfter = portPage ? extractBeforeAfter(portPage.html_content) : [];
 const items = rows.map(extractCaseStudyFromPage);
+const pubCount = items.filter((c) => c.status === 'published').length;
+const draftCount = items.length - pubCount;
 ---
 <AdminLayout title="Portofolio & Hasil Nyata" activeNav="portfolio" user={user}>
   <a slot="actions" href="/portfolio/new" class="btn btn--primary">+ Tambah Studi Kasus</a>
@@ -33,10 +35,18 @@ const items = rows.map(extractCaseStudyFromPage);
 
     <div class="tab-panel is-active" data-panel="cases">
       <div class="info-guide">
-        Setiap kali Anda menambah atau mengubah studi kasus di sini, kartu di halaman <strong>/portofolio</strong> otomatis diperbarui.
+        Setiap kali Anda menambah atau mengubah studi kasus di sini, kartu di halaman <strong>/portofolio</strong> otomatis diperbarui. Studi kasus berstatus <strong>Konsep (Draft)</strong> tidak akan muncul di website publik.
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div class="cat-tabs" id="cs-tabs" style="margin-bottom:0;">
+          <button type="button" class="cat-tab is-active" data-st="">Semua ({items.length})</button>
+          <button type="button" class="cat-tab" data-st="published">Tayang ({pubCount})</button>
+          <button type="button" class="cat-tab" data-st="draft">Konsep / Draft ({draftCount})</button>
+        </div>
+        <input id="cs-search" class="input" style="max-width:250px;" type="search" placeholder="Cari studi kasus, klien..." />
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="cs-table">
           <thead>
             <tr>
               <th style="width:68px;">Foto</th>
@@ -49,7 +59,7 @@ const items = rows.map(extractCaseStudyFromPage);
           </thead>
           <tbody>
             {items.map((cs) => (
-              <tr>
+              <tr data-status={cs.status} data-search={`${cs.title} ${cs.subtitle} ${cs.client} ${cs.category} ${cs.service}`.toLowerCase()}>
                 <td>
                   <img src={cs.heroImage.startsWith('/') ? cs.heroImage : `/${cs.heroImage}`} alt="" style="width:52px;height:62px;object-fit:cover;border-radius:4px;border:1px solid var(--border);" />
                 </td>
@@ -64,7 +74,9 @@ const items = rows.map(extractCaseStudyFromPage);
                 <td class="muted">{cs.gallery.length} foto</td>
                 <td><span class={`badge badge--${cs.status}`}>{cs.status === 'published' ? 'Tayang' : 'Konsep'}</span></td>
                 <td style="text-align:right;white-space:nowrap;">
-                  <a class="btn btn--sm btn--primary" href={`/portfolio/${cs.slug}`}>Ubah Studi Kasus</a>
+                  <a class="btn btn--sm btn--primary" href={`/portfolio/${cs.slug}`}>Ubah</a>
+                  <a class="btn btn--sm" href={`/api/admin/preview/${cs.slug}`} target="_blank" rel="noopener">Pratinjau ↗</a>
+                  <button type="button" class="btn btn--sm btn--danger btn-del-cs" data-slug={cs.slug} data-title={cs.title}>Hapus</button>
                 </td>
               </tr>
             ))}
@@ -142,6 +154,40 @@ const items = rows.map(extractCaseStudyFromPage);
       const data = await res.json();
       if (!res.ok) return window.showToast(data.error || 'Gagal menyimpan', false);
       window.showToast('Angka Sebelum & Sesudah di /portofolio berhasil disimpan!');
+    });
+
+    const csTabs = Array.from(document.querySelectorAll('#cs-tabs .cat-tab'));
+    const csSearch = document.getElementById('cs-search');
+    const csRows = Array.from(document.querySelectorAll('#cs-table tbody tr'));
+    let csStatus = '';
+    function filterCases() {
+      const q = (csSearch?.value || '').trim().toLowerCase();
+      csRows.forEach((r) => {
+        const okQ = !q || r.dataset.search.includes(q);
+        const okS = !csStatus || r.dataset.status === csStatus;
+        r.style.display = okQ && okS ? '' : 'none';
+      });
+    }
+    csTabs.forEach((t) => t.addEventListener('click', () => {
+      csTabs.forEach((x) => x.classList.remove('is-active'));
+      t.classList.add('is-active');
+      csStatus = t.dataset.st || '';
+      filterCases();
+    }));
+    csSearch?.addEventListener('input', filterCases);
+
+    document.querySelectorAll('.btn-del-cs').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!confirm('Hapus studi kasus "' + b.dataset.title + '"? Daftar di /portofolio otomatis diperbarui.')) return;
+        const res = await fetch('/api/admin/portfolio', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug: b.dataset.slug }),
+        });
+        const data = await res.json();
+        if (!res.ok) return window.showToast(data.error || 'Gagal menghapus', false);
+        location.reload();
+      });
     });
 
     renderBa();

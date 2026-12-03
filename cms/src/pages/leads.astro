@@ -23,6 +23,7 @@ function toWaHref(contact: string, name: string, brand: string): string | null {
 }
 ---
 <AdminLayout title="Kotak Masuk Leads (Formulir Kontak & Bedah Brand)" activeNav="leads" user={user}>
+  <button slot="actions" type="button" id="btn-open-new-lead" class="btn btn--primary">+ Catat Lead Manual</button>
   <a slot="actions" href="/api/admin/leads?format=csv" class="btn">↓ Ekspor CSV / Excel</a>
 
   <div class="info-guide">
@@ -98,7 +99,54 @@ function toWaHref(contact: string, name: string, brand: string): string | null {
     </div>
   </div>
 
+  <!-- MODAL CATAT LEAD MANUAL -->
+  <div id="new-lead-modal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:17px;">Catat Calon Klien (Lead Manual)</h2>
+        <button type="button" id="nl-close" class="btn btn--sm">Tutup</button>
+      </div>
+      <form id="new-lead-form">
+        <div class="grid-2">
+          <div class="field"><label>Nama Kontak *</label><input class="input" name="name" required placeholder="Contoh: Ibu Rina" /></div>
+          <div class="field"><label>Nama Brand / Toko</label><input class="input" name="brand" placeholder="Contoh: GlowSkin Official" /></div>
+          <div class="field"><label>No. WhatsApp / Kontak</label><input class="input" name="contact" placeholder="Contoh: 081234567890" /></div>
+          <div class="field"><label>Sumber</label>
+            <select class="select" name="sourcePage">
+              <option value="whatsapp-langsung">WhatsApp Langsung</option>
+              <option value="instagram-dm">DM Instagram</option>
+              <option value="tiktok-dm">DM TikTok</option>
+              <option value="telepon-meeting">Telepon / Referral</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Layanan yang Diminati</label><input class="input" name="services" placeholder="Contoh: Marketplace & Ads, Creative Visual" /></div>
+        <div class="field"><label>Catatan Kebutuhan</label><textarea class="textarea" name="message" rows="2" placeholder="Ringkasan kebutuhan brand..."></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="submit" class="btn btn--primary">Simpan Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script is:inline>
+    const nlModal = document.getElementById('new-lead-modal');
+    document.getElementById('btn-open-new-lead')?.addEventListener('click', () => nlModal?.classList.add('is-open'));
+    document.getElementById('nl-close')?.addEventListener('click', () => nlModal?.classList.remove('is-open'));
+    nlModal?.addEventListener('click', (e) => { if (e.target === nlModal) nlModal.classList.remove('is-open'); });
+    document.getElementById('new-lead-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(e.currentTarget).entries());
+      const res = await fetch('/api/admin/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return window.showToast(data.error || 'Gagal mencatat lead', false);
+      window.showToast('Lead baru berhasil dicatat!');
+      setTimeout(() => location.reload(), 500);
+    });
     const lTabs = Array.from(document.querySelectorAll('#lead-tabs .cat-tab'));
     const lSearch = document.getElementById('lead-search');
     const lRows = Array.from(document.querySelectorAll('#leads-table tbody tr'));

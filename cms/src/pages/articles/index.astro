@@ -76,6 +76,7 @@ const draftCount = articles.length - publishedCount;
               <td class="muted">{formatIndonesianDate(a.publishedDate)}</td>
               <td style="text-align:right;white-space:nowrap;">
                 <a class="btn btn--sm btn--primary" href={`/articles/${a.slug}`}>Edit Artikel</a>
+                <a class="btn btn--sm" href={`/api/admin/preview/${a.slug}`} target="_blank" rel="noopener">Pratinjau ↗</a>
                 <button type="button" class="btn btn--sm btn-copy-art" data-slug={`/${a.slug}`} title="Salin path URL">Salin Link</button>
                 {isEditor && (
                   <button type="button" class="btn btn--sm btn--danger btn-del-art" data-slug={a.slug} data-title={a.title}>Hapus</button>

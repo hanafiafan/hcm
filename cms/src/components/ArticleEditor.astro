@@ -114,7 +114,8 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
           </button>
         </div>
         {mode === 'edit' && (
-          <div style="margin-top:10px;text-align:center;">
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;text-align:center;">
+            <a href={`/api/admin/preview/${article.slug}`} target="_blank" rel="noopener" class="btn btn--sm" style="width:100%;">Pratinjau Tampilan Web ↗</a>
             <a href={`/pages/${article.slug}`} class="muted">Buka di Visual Studio / SEO Lanjutan →</a>
           </div>
         )}
@@ -307,6 +308,7 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
 
       const banner = document.getElementById('art-draft-banner');
       if (banner) banner.style.display = statusVal === 'draft' ? 'flex' : 'none';
+      artDirty = false;
 
       window.showToast(
         statusVal === 'draft'
@@ -334,6 +336,16 @@ const previewImg = article.coverImage.startsWith('/') ? article.coverImage : `/$
   }
   bodyEl?.addEventListener('input', updateWordCount);
   updateWordCount();
+
+  let artDirty = false;
+  ['art-title', 'art-slug', 'art-excerpt', 'art-date', 'art-cat', 'art-cover', 'art-status'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', () => { artDirty = true; });
+    document.getElementById(id)?.addEventListener('change', () => { artDirty = true; });
+  });
+  bodyEl?.addEventListener('input', () => { artDirty = true; });
+  window.addEventListener('beforeunload', (e) => {
+    if (artDirty) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   document.getElementById('btn-save-article-draft')?.addEventListener('click', () => saveArticle('draft'));
   document.getElementById('btn-save-article')?.addEventListener('click', () => saveArticle('published'));

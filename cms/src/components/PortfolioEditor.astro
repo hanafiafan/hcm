@@ -107,7 +107,8 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
           </button>
         </div>
         {mode === 'edit' && (
-          <div style="margin-top:10px;text-align:center;">
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;text-align:center;">
+            <a href={`/api/admin/preview/${item.slug}`} target="_blank" rel="noopener" class="btn btn--sm" style="width:100%;">Pratinjau Tampilan Web ↗</a>
             <a href={`/pages/${item.slug}`} class="muted">Buka di Visual Studio / SEO →</a>
           </div>
         )}
@@ -302,9 +303,19 @@ const imgSrc = (s: string) => (s.startsWith('/') ? s : `/${s}`);
 
     const banner = document.getElementById('cs-draft-banner');
     if (banner) banner.style.display = statusVal === 'draft' ? 'flex' : 'none';
+    csDirty = false;
     window.showToast(statusVal === 'draft' ? 'Studi kasus disimpan sebagai Draft!' : 'Studi kasus berhasil ditayangkan!');
     if (mode === 'create') setTimeout(() => { location.href = '/portfolio/' + encodeURIComponent(data.slug); }, 500);
   }
+
+  let csDirty = false;
+  document.querySelectorAll('.wp-post-layout input, .wp-post-layout textarea, .wp-post-layout select').forEach((el) => {
+    el.addEventListener('input', () => { csDirty = true; });
+    el.addEventListener('change', () => { csDirty = true; });
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (csDirty) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   document.getElementById('btn-save-cs-draft')?.addEventListener('click', () => saveCaseStudy('draft'));
   document.getElementById('btn-save-cs')?.addEventListener('click', () => saveCaseStudy('published'));

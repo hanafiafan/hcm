@@ -156,3 +156,21 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
     return jsonErr(err instanceof Error ? err.message : 'Gagal menyimpan studi kasus.', 400);
   }
 };
+
+export const DELETE: APIRoute = async ({ request, cookies }) => {
+  const user = await getSessionUser(cookies);
+  if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Tidak memiliki izin menghapus portofolio.', 403);
+
+  const body = (await request.json().catch(() => ({}))) as { slug?: string };
+  const slug = String(body.slug || '').trim();
+  if (!slug || !slug.startsWith('kasus-')) {
+    return jsonErr('Slug studi kasus tidak valid.', 400);
+  }
+
+  await dbRun('DELETE FROM pages WHERE slug = ?', [slug]);
+  await syncPortofolioIndexPage(user.email);
+  await logActivity(user.email, 'delete_page', slug, 'Menghapus studi kasus portofolio');
+  return jsonOk({ ok: true });
+};

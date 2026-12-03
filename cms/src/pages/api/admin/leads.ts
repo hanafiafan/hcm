@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbAll, dbRun } from '../../../lib/db';
 import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
@@ -39,6 +40,46 @@ export const GET: APIRoute = async ({ cookies, url }) => {
   }
 
   return jsonOk({ ok: true, leads: rows });
+};
+
+export const POST: APIRoute = async ({ request, cookies }) => {
+  const user = await getSessionUser(cookies);
+  if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Forbidden', 403);
+
+  const body = (await request.json().catch(() => ({}))) as {
+    name?: string;
+    brand?: string;
+    contact?: string;
+    services?: string;
+    message?: string;
+    sourcePage?: string;
+    status?: string;
+  };
+  const name = String(body.name || '').trim().slice(0, 140);
+  if (!name) return jsonErr('Nama calon klien wajib diisi.', 400);
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const status = ['baru', 'dihubungi', 'closing', 'arsip'].includes(body.status || '') ? body.status! : 'baru';
+  await dbRun(
+    'INSERT INTO leads (id, name, brand, contact, services, message, source_page, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      name,
+      String(body.brand || '').trim().slice(0, 140),
+      String(body.contact || '').trim().slice(0, 140),
+      String(body.services || '').trim().slice(0, 200),
+      String(body.message || '-').trim().slice(0, 2000),
+      String(body.sourcePage || 'manual-input').trim().slice(0, 80),
+      status,
+      '',
+      now,
+    ],
+  );
+  await logActivity(user.email, 'create_lead', name, 'Catat lead manual');
+  return jsonOk({ ok: true, id }, 201);
 };
 
 export const PUT: APIRoute = async ({ request, cookies }) => {
