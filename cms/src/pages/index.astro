@@ -117,27 +117,57 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
 
   <!-- HERO GREETING BAR -->
   <section class="dash-hero" aria-label="Ringkasan Selamat Datang">
-    <div>
-      <h2 class="dash-hero__title">Halo, {user.name} — Panel Pengelola {site.fullName}</h2>
+    <div class="dash-hero__deco" aria-hidden="true">
+      <svg width="110" height="110" viewBox="0 0 100 100">
+        <path d="M50 0 L61 36 L98 36 L68 58 L79 95 L50 72 L21 95 L32 58 L2 36 L39 36 Z" fill="#FF2FA9"/>
+      </svg>
+      <svg width="145" height="145" viewBox="0 0 100 100">
+        <circle cx="50" cy="24" r="20" fill="#FFFFFF"/>
+        <circle cx="76" cy="50" r="20" fill="#FFFFFF"/>
+        <circle cx="50" cy="76" r="20" fill="#FFFFFF"/>
+        <circle cx="24" cy="50" r="20" fill="#FFFFFF"/>
+        <circle cx="50" cy="50" r="14" fill="#FF2FA9"/>
+      </svg>
+    </div>
+
+    <div class="dash-hero__content">
+      <div class="dash-hero__kicker">
+        <span><span class="dash-hero__dot"></span> STUDIO ADMIN · {userRoleLabel.toUpperCase()}</span>
+        <span class="dash-hero__clock" id="dash-clock-wib">JKT · WIB</span>
+      </div>
+      <h2 class="dash-hero__title">
+        Halo, {user.name} — <span class="hcm-baila" style="font-size:26px;color:#ffd1ec;">Growth Partner</span> {site.name}<span class="hcm-etoile" aria-hidden="true"></span>
+      </h2>
       <p class="dash-hero__sub">
-        Peran Anda: <strong>{userRoleLabel}</strong> · Website: <code>{site.domain}</code> ·{' '}
-        <strong>{publishedCount} halaman tayang</strong>{draftCount > 0 ? ` · ${draftCount} masih konsep` : ''}
+        Website: <code>{site.domain}</code> ·{' '}
+        <strong>{publishedCount} halaman tayang</strong>{draftCount > 0 ? ` · ${draftCount} konsep` : ''} ·{' '}
+        {activePixels.length > 0 ? `${activePixels.length} Pixel aktif` : 'Pixel belum diatur'}
       </p>
     </div>
     <div class="dash-hero__btns">
-      {isEditor && <a href="/analytics" class="btn btn--sm">Lihat Analitik ({analyticsReport.summary.totalPageviews})</a>}
-      {isEditor && <a href="/checklist" class="btn btn--sm">Checklist Data Contoh</a>}
-      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm btn--primary">Buka Website ↗</a>
+      {isEditor && (
+        <a href="/analytics" class="btn btn--sm" style="border-radius:99px;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.28);color:#fff;">
+          Analitik ({analyticsReport.summary.totalPageviews})
+        </a>
+      )}
+      {isEditor && (
+        <a href="/checklist" class="btn btn--sm" style="border-radius:99px;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.28);color:#fff;">
+          Checklist Data Contoh
+        </a>
+      )}
+      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm btn--pink" style="border-radius:99px;">
+        Buka Website ↗
+      </a>
     </div>
   </section>
 
   <!-- TOP EXECUTIVE KPI CARDS -->
   {isEditor ? (
     <section class="dash-kpis" aria-label="Statistik Utama">
-      <a href="/analytics" class="dash-kpi">
+      <a href="/analytics" class="dash-kpi" style="--kpi-accent:#1730fc;">
         <div class="dash-kpi__top">
-          <span>Kunjungan Web (7 Hari)</span>
-          <span class="badge badge--cat">Trafik</span>
+          <span class="hcm-label">Trafik 7 Hari</span>
+          <span class="badge badge--cat">Kunjungan</span>
         </div>
         <div class="dash-kpi__val" style="color:var(--hcm-blue);">
           {analyticsReport.summary.totalPageviews.toLocaleString('id-ID')}
@@ -147,9 +177,9 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
         </div>
       </a>
 
-      <a href="/leads" class="dash-kpi">
+      <a href="/leads" class="dash-kpi" style="--kpi-accent:#ff2fa9;">
         <div class="dash-kpi__top">
-          <span>Pesan / Leads Masuk</span>
+          <span class="hcm-label">Leads Masuk</span>
           {newLeadsCount > 0 ? (
             <span class="badge badge--dirty">{newLeadsCount} Baru</span>
           ) : (
@@ -164,9 +194,9 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
         </div>
       </a>
 
-      <a href="/analytics" class="dash-kpi">
+      <a href="/analytics" class="dash-kpi" style="--kpi-accent:#008a20;">
         <div class="dash-kpi__top">
-          <span>Klik WhatsApp &amp; CTA</span>
+          <span class="hcm-label">Konversi WA</span>
           <span class="badge badge--published">{analyticsReport.summary.conversionRate}% CVR</span>
         </div>
         <div class="dash-kpi__val" style="color:var(--success);">
@@ -177,9 +207,9 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
         </div>
       </a>
 
-      <a href="/pages" class="dash-kpi">
+      <a href="/pages" class="dash-kpi" style="--kpi-accent:#7c3aed;">
         <div class="dash-kpi__top">
-          <span>Konten &amp; Halaman Web</span>
+          <span class="hcm-label">Konten Web</span>
           <span class="badge badge--published">{publishedCount} Tayang</span>
         </div>
         <div class="dash-kpi__val">{pages.length}</div>
@@ -529,6 +559,19 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
   </div>
 
   <script is:inline>
+    (function () {
+      const el = document.getElementById('dash-clock-wib');
+      function tick() {
+        if (!el) return;
+        try {
+          const t = new Date().toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+          el.textContent = 'JKT · ' + t + ' WIB';
+        } catch {}
+      }
+      tick();
+      setInterval(tick, 30000);
+    })();
+
     function escapeNoteHtml(s) {
       return String(s || '')
         .replace(/&/g, '&amp;')

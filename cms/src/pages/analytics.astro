@@ -340,8 +340,8 @@ function formatDateTime(iso: string): string {
         <svg viewBox={`0 0 ${chartW} ${chartH}`} class="an-svg" role="img" aria-label="Grafik kunjungan harian">
           <defs>
             <linearGradient id="anAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#19448e" stop-opacity="0.28" />
-              <stop offset="100%" stop-color="#19448e" stop-opacity="0.02" />
+              <stop offset="0%" stop-color="#1730fc" stop-opacity="0.26" />
+              <stop offset="100%" stop-color="#1730fc" stop-opacity="0.02" />
             </linearGradient>
           </defs>
           {[0, 0.25, 0.5, 0.75, 1].map((r) => {
@@ -349,19 +349,19 @@ function formatDateTime(iso: string): string {
             const val = Math.round(maxViews * r);
             return (
               <g>
-                <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#e7eaee" stroke-dasharray="3 3" />
-                <text x={padL - 6} y={y + 4} text-anchor="end" font-size="10" fill="#7a828c">{val}</text>
+                <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke="#eceffa" stroke-dasharray="3 3" />
+                <text x={padL - 6} y={y + 4} text-anchor="end" font-size="10" fill="#5c6278">{val}</text>
               </g>
             );
           })}
           {areaPath && <path d={areaPath} fill="url(#anAreaGrad)" />}
-          {linePath && <path d={linePath} fill="none" stroke="#19448e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />}
-          {convPath && <path d={convPath} fill="none" stroke="#d63384" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />}
+          {linePath && <path d={linePath} fill="none" stroke="#1730fc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />}
+          {convPath && <path d={convPath} fill="none" stroke="#ff2fa9" stroke-width="2.2" stroke-dasharray="4 3" stroke-linecap="round" />}
           {viewPts.map((p, idx) => {
             const showLbl = seriesLen <= 10 || idx === 0 || idx === seriesLen - 1 || idx % Math.ceil(seriesLen / 7) === 0;
             return (
               <g>
-                <circle cx={p.x} cy={p.y} r="3.5" fill="#19448e" stroke="#fff" stroke-width="1.5">
+                <circle cx={p.x} cy={p.y} r="4" fill="#1730fc" stroke="#fff" stroke-width="1.5">
                   <title>{`${p.date}: ${p.pageviews} kunjungan, ${p.conversions} konversi`}</title>
                 </circle>
                 {showLbl && (
@@ -640,10 +640,10 @@ function formatDateTime(iso: string): string {
   )}
 
   <style>
-    .an-period { display: flex; gap: 4px; background: #fff; padding: 3px; border: 1px solid var(--border); border-radius: 6px; }
+    .an-period { display: flex; gap: 4px; background: #fff; padding: 3px; border: 1px solid var(--border); border-radius: 99px; }
     .an-platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
-    .an-plat { border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; background: #fafbfc; }
-    .an-plat.is-on { background: #fff; border-color: #b8cde8; }
+    .an-plat { border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; background: var(--surface-subtle); }
+    .an-plat.is-on { background: #fff; border-color: #c7d2fe; box-shadow: 0 2px 8px rgba(23, 48, 252, 0.04); }
     .an-plat__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .an-plat__brand { display: flex; gap: 10px; align-items: center; }
     .an-plat__dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
@@ -652,7 +652,7 @@ function formatDateTime(iso: string): string {
     .an-plat__metrics strong { font-size: 14px; color: var(--text); }
 
     .an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .an-kpi { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
+    .an-kpi { background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--hcm-blue); border-radius: 10px; padding: 14px 16px; }
     .an-kpi__lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
     .an-kpi__val { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 4px 0; color: var(--text); }
     .an-kpi__sub { font-size: 12px; color: var(--muted); }

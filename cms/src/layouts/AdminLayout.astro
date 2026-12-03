@@ -97,10 +97,15 @@ const fontFaces = [
   ['Cabinet Grotesk', 'CabinetGrotesk-500', 500],
   ['Cabinet Grotesk', 'CabinetGrotesk-700', 700],
   ['Cabinet Grotesk', 'CabinetGrotesk-800', 800],
+  ['Cabinet Grotesk', 'CabinetGrotesk-900', 900],
+  ['Clash Display', 'ClashDisplay-600', 600],
 ]
   .map(
     ([fam, file, w]) =>
       `@font-face{font-family:"${fam}";src:url("/assets/fonts/${file}.woff2") format("woff2");font-weight:${w};font-style:normal;font-display:swap}`,
+  )
+  .concat(
+    '@font-face{font-family:"Baila";src:url("/assets/fonts/Baila-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}',
   )
   .join('');
 ---
@@ -121,8 +126,8 @@ const fontFaces = [
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
       </button>
       <a href="/" class="wp-bar-site">
-        <span class="wp-bar-mark">HCM</span>
-        <strong>HAN Creative Marketing</strong>
+        <img src="/assets/img/marque/site-logo-blanc.svg" alt="HCM" class="wp-bar-logo" />
+        <span class="wp-bar-mark">Studio</span>
       </a>
       <a href={site.origin} target="_blank" rel="noopener" class="wp-bar-link">Lihat Situs ↗</a>
       <div class="wp-bar-dropdown">
@@ -276,12 +281,23 @@ const fontFaces = [
           </>
         )}
       </nav>
+
+      <div class="wp-side-badge">
+        <div class="wp-side-badge__top">
+          <span>HCM Studio CMS</span>
+          <span class="hcm-etoile" aria-hidden="true"></span>
+        </div>
+        <div style="opacity:.82;line-height:1.4;">
+          <span class="hcm-baila" style="font-size:15px;">Your Growth Partner</span><br />
+          <a href={site.origin} target="_blank" rel="noopener" style="color:#ffd1ec;font-size:11px;">{site.domain} ↗</a>
+        </div>
+      </div>
     </aside>
 
     <!-- MAIN CONTENT WORKSPACE -->
     <div class="wp-main">
       <div class="wp-page-head">
-        <h1 class="wp-page-head__title">{title}</h1>
+        <h1 class="wp-page-head__title">{title}<span class="hcm-etoile" aria-hidden="true"></span></h1>
         <div class="wp-page-head__actions">
           <slot name="actions" />
         </div>

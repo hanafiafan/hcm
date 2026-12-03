@@ -13,22 +13,51 @@ if (user) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Masuk — Admin HAN Creative Marketing</title>
+  <title>Masuk — Studio HAN Creative Marketing</title>
   <style>
     @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
     @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+    @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-800.woff2") format("woff2");font-weight:800;font-style:normal;font-display:swap}
+    @font-face{font-family:"Clash Display";src:url("/assets/fonts/ClashDisplay-600.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
+    @font-face{font-family:"Baila";src:url("/assets/fonts/Baila-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
   </style>
 </head>
 <body>
   <div class="auth-wrap">
+    <!-- DEKORASI GEOMETRIS KHAS HAN CREATIVE MARKETING -->
+    <div class="auth-deco" aria-hidden="true">
+      <svg class="auth-shape" style="top:6%;left:7%;width:150px;height:150px;" viewBox="0 0 100 100">
+        <path d="M50 0 L61 36 L98 36 L68 58 L79 95 L50 72 L21 95 L32 58 L2 36 L39 36 Z" fill="#FF2FA9"/>
+      </svg>
+      <svg class="auth-shape" style="bottom:8%;right:8%;width:210px;height:210px;" viewBox="0 0 100 100">
+        <circle cx="50" cy="24" r="20" fill="#FFFFFF"/>
+        <circle cx="76" cy="50" r="20" fill="#FFFFFF"/>
+        <circle cx="50" cy="76" r="20" fill="#FFFFFF"/>
+        <circle cx="24" cy="50" r="20" fill="#FFFFFF"/>
+        <circle cx="50" cy="50" r="14" fill="#FF2FA9"/>
+      </svg>
+      <svg class="auth-shape" style="top:18%;right:14%;width:92px;height:92px;opacity:.22;" viewBox="0 0 100 100">
+        <circle cx="35" cy="35" r="24" fill="#FF2FA9"/>
+        <circle cx="65" cy="35" r="24" fill="#FF2FA9"/>
+        <circle cx="35" cy="65" r="24" fill="#FF2FA9"/>
+        <circle cx="65" cy="65" r="24" fill="#FF2FA9"/>
+      </svg>
+    </div>
+
     <div class="auth-card">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border-light);">
-        <span class="brand__mark" style="width:38px;height:38px;font-size:13px;">HCM</span>
-        <div>
-          <h1 style="margin:0;font-size:17px;font-weight:800;">HAN Creative Marketing</h1>
-          <div class="muted">Panel Pengelola Website &amp; Analitik</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border-light);">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="/assets/img/marque/site-logo-noir.svg" alt="HCM" style="height:26px;width:auto;" />
+          <div>
+            <div class="hcm-label" style="color:var(--hcm-blue);font-size:10px;">Studio CMS</div>
+            <h1 style="margin:2px 0 0;font-size:17px;font-weight:800;">HAN Creative <span class="hcm-baila" style="font-size:20px;">Marketing</span><span class="hcm-etoile" aria-hidden="true"></span></h1>
+          </div>
         </div>
       </div>
+
+      <p class="muted" style="margin:0 0 16px;font-size:13px;">
+        Masuk untuk mengelola konten website, artikel, portofolio, leads klien, serta analitik &amp; pixel iklan.
+      </p>
 
       <form id="login-form">
         <div class="field">
@@ -42,14 +71,14 @@ if (user) {
             <button type="button" id="toggle-pw" class="btn btn--sm" style="white-space:nowrap;">Lihat</button>
           </div>
         </div>
-        <div id="login-err" class="notice" style="display:none;background:#fcf0f1;border-color:#f0b8b8;color:#b32d2e;padding:8px 10px;border-radius:4px;font-size:12.5px;margin-bottom:12px;"></div>
-        <button id="login-btn" type="submit" class="btn btn--primary" style="width:100%;padding:10px;font-size:14px;">
-          Masuk ke Panel Admin
+        <div id="login-err" class="notice" style="display:none;background:#fcf0f1;border-color:#f0b8b8;color:#b32d2e;padding:8px 10px;border-radius:6px;font-size:12.5px;margin-bottom:12px;"></div>
+        <button id="login-btn" type="submit" class="btn btn--primary" style="width:100%;padding:11px;font-size:14px;border-radius:99px;">
+          Masuk ke Studio Admin →
         </button>
       </form>
 
-      <p class="muted" style="margin:14px 0 0;text-align:center;line-height:1.45;">
-        Belum punya akun atau lupa password? Hubungi Administrator tim HCM di menu <em>Pengguna &amp; Role</em>.
+      <p class="muted" style="margin:16px 0 0;text-align:center;line-height:1.45;">
+        Belum punya akun? Minta Administrator menambahkan akun Anda di menu <em>Pengguna &amp; Role</em>.
       </p>
     </div>
   </div>
@@ -90,7 +119,7 @@ if (user) {
         errEl.textContent = err.message;
         errEl.style.display = 'block';
         btn.disabled = false;
-        btn.textContent = 'Masuk ke Panel Admin';
+        btn.textContent = 'Masuk ke Studio Admin →';
       }
     });
   </script>
