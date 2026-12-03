@@ -37,7 +37,7 @@ interface Props {
 
 const { title, activeNav, user, focusMode = false } = Astro.props;
 const site = await getSiteConfig();
-const allPages = await dbAll<{ slug: string }>('SELECT slug FROM pages');
+const allPages = await dbAll<{ slug: string; title: string; status: string }>('SELECT slug, title, status FROM pages ORDER BY slug ASC');
 const newLeadsRows = await dbAll<{ id: string }>("SELECT id FROM leads WHERE status = 'baru'");
 const newLeadsCount = newLeadsRows.length;
 const totalArticles = allPages.filter((p) => p.slug.startsWith('berita-')).length;
@@ -48,6 +48,49 @@ const roleLabel = ROLE_LABELS[role];
 const isAdmin = canManageUsers(user);
 const isEditor = canEditPages(user);
 const isSystemAdmin = canManageSystem(user);
+
+const quickItems: Array<{ label: string; sub: string; href: string; tag: string }> = [
+  { label: 'Beranda Admin', sub: 'Ringkasan & KPI website', href: '/', tag: 'Menu' },
+  { label: 'Tambah Artikel Baru', sub: 'Tulis berita/blog baru', href: '/articles/new', tag: 'Aksi' },
+  { label: 'Artikel / Berita', sub: `${totalArticles} artikel terdaftar`, href: '/articles', tag: 'Menu' },
+  { label: 'Media Library', sub: 'Upload & salin link gambar/video', href: '/media', tag: 'Menu' },
+];
+if (isEditor) {
+  quickItems.push(
+    { label: 'Analitik & Pixel Iklan', sub: 'GA4, Meta Pixel, TikTok, Clarity & grafik trafik', href: '/analytics', tag: 'Menu' },
+    { label: 'Kotak Masuk Leads', sub: `${newLeadsCount} pesan baru menunggu follow-up`, href: '/leads', tag: 'Menu' },
+    { label: 'Hero & Statistik Beranda', sub: 'Judul utama, video & angka klaim', href: '/home-hero', tag: 'Elemen' },
+    { label: 'Portofolio & Before/After', sub: `${totalCases} studi kasus`, href: '/portfolio', tag: 'Menu' },
+    { label: 'Layanan HCM', sub: '5 lini layanan utama', href: '/services', tag: 'Menu' },
+    { label: 'Testimoni, FAQ & Tim', sub: 'Logo mitra, profil tim & ulasan klien', href: '/structured', tag: 'Elemen' },
+    { label: 'Menu Atas, CTA & Footer', sub: 'Navigasi header & kolom footer', href: '/navigation', tag: 'Elemen' },
+    { label: 'Semua Halaman', sub: `${totalPages} halaman website`, href: '/pages', tag: 'Menu' },
+    { label: 'Checklist Data Asli', sub: 'Periksa konten contoh yang perlu diganti', href: '/checklist', tag: 'Alat' },
+  );
+}
+if (isAdmin) {
+  quickItems.push({ label: 'Pengguna & Role', sub: 'Tambah akun & atur hak akses', href: '/users', tag: 'Admin' });
+}
+if (isSystemAdmin) {
+  quickItems.push(
+    { label: 'Plugin & Fitur Web', sub: 'Promo bar, tombol WA melayang, redirect & backup', href: '/plugins', tag: 'Sistem' },
+    { label: 'Pengaturan Brand', sub: 'Nomor WA, email, domain & JSON-LD', href: '/settings', tag: 'Sistem' },
+    { label: 'API & Webhook', sub: 'Build webhook & API key', href: '/integrations', tag: 'Sistem' },
+  );
+}
+for (const pg of allPages) {
+  const isArt = pg.slug.startsWith('berita-');
+  if (!isEditor && !isArt) continue;
+  const isCase = pg.slug.startsWith('kasus-');
+  const isSvc = pg.slug.startsWith('layanan-') && pg.slug !== 'layanan-web-konten';
+  const href = isArt ? `/articles/${pg.slug}` : isCase ? `/portfolio/${pg.slug}` : isSvc ? `/services/${pg.slug}` : `/pages/${pg.slug}`;
+  quickItems.push({
+    label: pg.slug === 'index' ? '/ (Beranda)' : `/${pg.slug}`,
+    sub: pg.title,
+    href,
+    tag: isArt ? 'Artikel' : isCase ? 'Kasus' : isSvc ? 'Layanan' : 'Halaman',
+  });
+}
 
 const fontFaces = [
   ['Cabinet Grotesk', 'CabinetGrotesk-400', 400],
@@ -92,6 +135,11 @@ const fontFaces = [
           {isAdmin && <a href="/users">Akun Pengguna</a>}
         </div>
       </div>
+      <button type="button" class="wp-bar-search" id="btn-open-cmd" title="Cari menu atau halaman (Ctrl+K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <span>Cari Cepat...</span>
+        <span class="wp-bar-kbd">Ctrl+K</span>
+      </button>
     </div>
 
     <div class="wp-adminbar__right">
@@ -100,10 +148,10 @@ const fontFaces = [
           Tayangkan ke Web
         </button>
       )}
-      <div class="wp-bar-user">
+      <button type="button" id="btn-open-profile" class="wp-bar-user" title="Profil & Ubah Password Saya">
         <span>Halo, <strong>{user.name}</strong></span>
         <span class="wp-role-tag">{roleLabel}</span>
-      </div>
+      </button>
       <button id="btn-logout" type="button" class="wp-bar-btn">Keluar</button>
     </div>
   </header>
@@ -242,6 +290,63 @@ const fontFaces = [
       <main class="wp-body">
         <slot />
       </main>
+
+      <footer class="wp-foot">
+        <span>Panel Admin <strong>{site.fullName}</strong> · Tips: Tekan <code>Ctrl + K</code> untuk lompat cepat ke menu atau halaman.</span>
+        <span>Login sebagai <strong>{user.email}</strong> ({roleLabel})</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL CARI CEPAT (CTRL+K) -->
+  <div id="cmd-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:580px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Cari Menu, Halaman, atau Artikel</strong>
+        <button type="button" id="cmd-close" class="btn btn--sm">Tutup (Esc)</button>
+      </div>
+      <input id="cmd-input" class="input" type="search" placeholder="Ketik kata kunci, misal: analytics, hero, shopee, leads, kontak..." autocomplete="off" />
+      <div id="cmd-list" class="cmd-list">
+        {quickItems.map((it) => (
+          <a href={it.href} class="cmd-item" data-search={`${it.label} ${it.sub} ${it.tag}`.toLowerCase()}>
+            <div style="min-width:0;">
+              <div class="cmd-item__title">{it.label}</div>
+              <div class="cmd-item__sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:430px;">{it.sub}</div>
+            </div>
+            <span class="badge badge--cat">{it.tag}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PROFIL & UBAH PASSWORD -->
+  <div id="profile-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:440px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:17px;">Profil &amp; Ganti Password</h2>
+        <button type="button" id="prof-close" class="btn btn--sm">Tutup</button>
+      </div>
+      <div class="info-guide" style="margin-bottom:14px;">
+        Email: <strong>{user.email}</strong> · Role: <strong>{roleLabel}</strong>
+      </div>
+      <form id="profile-form">
+        <div class="field">
+          <label for="prof-name">Nama Tampilan</label>
+          <input class="input" id="prof-name" value={user.name} required />
+        </div>
+        <div class="field">
+          <label for="prof-cur">Password Saat Ini (wajib diisi jika mengganti password)</label>
+          <input class="input" id="prof-cur" type="password" autocomplete="current-password" placeholder="Kosongkan jika hanya ubah nama" />
+        </div>
+        <div class="field">
+          <label for="prof-new">Password Baru (min. 6 karakter)</label>
+          <input class="input" id="prof-new" type="password" minlength="6" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin ganti" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="submit" id="prof-save" class="btn btn--primary">Simpan Profil</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -268,6 +373,74 @@ const fontFaces = [
       quickMenu?.classList.toggle('is-open');
     });
     document.addEventListener('click', () => quickMenu?.classList.remove('is-open'));
+
+    // Quick Jump Command Palette (Ctrl+K)
+    const cmdModal = document.getElementById('cmd-modal');
+    const cmdInput = document.getElementById('cmd-input');
+    const cmdItems = Array.from(document.querySelectorAll('#cmd-list .cmd-item'));
+    function openCmd() {
+      if (!cmdModal) return;
+      cmdModal.classList.add('is-open');
+      if (cmdInput) {
+        cmdInput.value = '';
+        cmdItems.forEach((el) => { el.style.display = ''; });
+        setTimeout(() => cmdInput.focus(), 40);
+      }
+    }
+    function closeCmd() { cmdModal?.classList.remove('is-open'); }
+    document.getElementById('btn-open-cmd')?.addEventListener('click', openCmd);
+    document.getElementById('cmd-close')?.addEventListener('click', closeCmd);
+    cmdModal?.addEventListener('click', (e) => { if (e.target === cmdModal) closeCmd(); });
+    cmdInput?.addEventListener('input', () => {
+      const q = (cmdInput.value || '').trim().toLowerCase();
+      cmdItems.forEach((el) => {
+        el.style.display = !q || el.dataset.search.includes(q) ? '' : 'none';
+      });
+    });
+    cmdInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = cmdItems.find((el) => el.style.display !== 'none');
+        if (first) location.href = first.getAttribute('href');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCmd();
+      } else if (e.key === 'Escape') {
+        closeCmd();
+        document.getElementById('profile-modal')?.classList.remove('is-open');
+      }
+    });
+
+    // Profile & Password Modal
+    const profModal = document.getElementById('profile-modal');
+    document.getElementById('btn-open-profile')?.addEventListener('click', () => profModal?.classList.add('is-open'));
+    document.getElementById('prof-close')?.addEventListener('click', () => profModal?.classList.remove('is-open'));
+    profModal?.addEventListener('click', (e) => { if (e.target === profModal) profModal.classList.remove('is-open'); });
+    document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('prof-save');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('prof-name').value.trim(),
+            currentPassword: document.getElementById('prof-cur').value,
+            newPassword: document.getElementById('prof-new').value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal menyimpan');
+        window.showToast('Profil berhasil diperbarui!');
+        setTimeout(() => location.reload(), 650);
+      } catch (err) {
+        window.showToast(err.message || 'Gagal memperbarui profil', false);
+        btn.disabled = false;
+      }
+    });
 
     document.getElementById('btn-logout')?.addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' });

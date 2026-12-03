@@ -13,6 +13,12 @@ const orgRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_
 const organization = orgRow?.value_json || '{}';
 ---
 <AdminLayout title="Pengaturan Brand" activeNav="settings" user={user}>
+  <button slot="actions" type="button" id="btn-save-top" class="btn btn--primary">Simpan Pengaturan Brand</button>
+
+  <div class="info-guide">
+    Data di halaman ini dipakai otomatis di seluruh halaman website melalui token seperti <code>%%brand%%</code>, <code>%%wa%%</code>, dan <code>%%email%%</code>. Mengubah nomor WhatsApp di sini otomatis memperbarui tombol WA di semua halaman.
+  </div>
+
   <form id="settings-form">
     <div class="card">
       <h2 class="card__title">Identitas Brand &amp; Kontak Global (Token <code>%%...%%</code>)</h2>
@@ -55,7 +61,10 @@ const organization = orgRow?.value_json || '{}';
         </div>
         <div class="field">
           <label for="s-color">Warna Utama Web</label>
-          <input class="input" id="s-color" value={site.themeColor} required />
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="color" id="s-color-pick" value={site.themeColor} style="width:44px;height:36px;padding:2px;border:1px solid #8c8f94;border-radius:4px;background:#fff;cursor:pointer;" />
+            <input class="input" id="s-color" value={site.themeColor} required />
+          </div>
         </div>
         <div class="field">
           <label for="s-gtm">ID Google Tag Manager (opsional)</label>
@@ -73,7 +82,10 @@ const organization = orgRow?.value_json || '{}';
     </div>
 
     <div class="card">
-      <h2 class="card__title">Schema JSON-LD Organisasi</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+        <h2 class="card__title" style="margin:0;">Schema JSON-LD Organisasi (Untuk SEO Google)</h2>
+        <button type="button" id="btn-fmt-org" class="btn btn--sm">Rapikan Format JSON</button>
+      </div>
       <div class="field">
         <textarea class="textarea textarea--mono" id="s-org" style="min-height:220px;">{organization}</textarea>
       </div>
@@ -82,6 +94,26 @@ const organization = orgRow?.value_json || '{}';
   </form>
 
   <script is:inline>
+    const colorPick = document.getElementById('s-color-pick');
+    const colorText = document.getElementById('s-color');
+    colorPick?.addEventListener('input', () => { colorText.value = colorPick.value; });
+    colorText?.addEventListener('input', () => {
+      if (/^#[0-9a-f]{6}$/i.test(colorText.value.trim())) colorPick.value = colorText.value.trim();
+    });
+
+    document.getElementById('btn-fmt-org')?.addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('s-org').value);
+        document.getElementById('s-org').value = JSON.stringify(parsed, null, 2);
+        window.showToast('JSON berhasil dirapikan!');
+      } catch {
+        window.showToast('Format JSON tidak valid, periksa tanda kutip atau koma.', false);
+      }
+    });
+
+    document.getElementById('btn-save-top')?.addEventListener('click', () => {
+      document.getElementById('settings-form')?.requestSubmit();
+    });
     document.getElementById('settings-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const orgRaw = document.getElementById('s-org').value;

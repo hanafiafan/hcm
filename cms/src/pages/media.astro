@@ -1,31 +1,39 @@
 ---
 import AdminLayout from '../layouts/AdminLayout.astro';
-import { getSessionUser } from '../lib/auth';
+import { canEditPages, getSessionUser } from '../lib/auth';
 import { listMediaAssets } from '../lib/media';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
 
 const items = listMediaAssets();
+const isEditor = canEditPages(user);
+const uploadedCount = items.filter((i) => i.source === 'upload').length;
+const themeCount = items.length - uploadedCount;
+const isVideo = (name: string) => /\.(mp4|webm)$/i.test(name);
 ---
 <AdminLayout title="Media Library" activeNav="media" user={user}>
   <label slot="actions" class="btn btn--primary" style="cursor:pointer;">
-    + Upload Gambar
-    <input id="media-upload-input" type="file" accept="image/*" multiple style="display:none;" />
+    + Upload Gambar / Video
+    <input id="media-upload-input" type="file" accept="image/*,video/mp4,video/webm" multiple style="display:none;" />
   </label>
+
+  <div class="info-guide">
+    Unggah foto produk, sampul artikel, logo mitra, atau video pendek di sini. Klik gambar/video untuk pratinjau ukuran penuh atau klik <strong>Salin Path</strong> untuk dipakai di halaman mana saja.
+  </div>
 
   <div class="card">
     <label id="dropzone" class="dropzone" for="media-upload-input">
-      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">Tarik &amp; lepaskan gambar ke sini, atau klik untuk memilih file</div>
-      <div class="muted">Mendukung JPG, PNG, WebP, AVIF, GIF, SVG (maks. 10 MB per file). Bisa pilih banyak file sekaligus.</div>
+      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">Tarik &amp; lepaskan gambar atau video ke sini, atau klik untuk memilih file</div>
+      <div class="muted">Mendukung JPG, PNG, WebP, AVIF, GIF, SVG, MP4, WebM (maks. 25 MB per file). Bisa pilih banyak file sekaligus.</div>
     </label>
 
     <div class="toolbar">
       <input id="media-search" class="input" style="max-width:280px;" type="search" placeholder="Cari nama file..." />
-      <select id="media-source" class="select" style="max-width:190px;">
+      <select id="media-source" class="select" style="max-width:220px;">
         <option value="">Semua Sumber ({items.length})</option>
-        <option value="upload">Hasil Upload</option>
-        <option value="theme">Aset Bawaan Tema</option>
+        <option value="upload">Hasil Upload ({uploadedCount})</option>
+        <option value="theme">Aset Bawaan Tema ({themeCount})</option>
       </select>
       <span id="media-count" class="muted" style="margin-left:auto;">{items.length} file</span>
     </div>
@@ -33,16 +41,38 @@ const items = listMediaAssets();
     <div class="media-grid" id="media-grid">
       {items.map((item) => {
         const src = item.source === 'upload' ? item.url : `/${item.url}`;
+        const videoFile = isVideo(item.name);
         return (
           <div class="media-tile" data-name={item.name.toLowerCase()} data-source={item.source}>
-            <img src={src} alt={item.name} loading="lazy" class="media-preview-trigger" data-preview-src={src} data-preview-title={item.name} />
+            {videoFile ? (
+              <video
+                src={src}
+                muted
+                preload="metadata"
+                class="media-preview-trigger"
+                data-preview-src={src}
+                data-preview-title={item.name}
+                data-preview-video="1"
+                style="width:100%;height:112px;object-fit:cover;background:#111;"
+              />
+            ) : (
+              <img
+                src={src}
+                alt={item.name}
+                loading="lazy"
+                class="media-preview-trigger"
+                data-preview-src={src}
+                data-preview-title={item.name}
+                data-preview-video="0"
+              />
+            )}
             <div class="media-tile__meta">
               <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title={item.name}>{item.name}</div>
-              <div class="muted">{Math.max(1, Math.round(item.size / 1024))} KB · {item.source}</div>
+              <div class="muted">{Math.max(1, Math.round(item.size / 1024))} KB · {item.source === 'upload' ? 'Upload' : 'Tema'}</div>
               <div style="display:flex;gap:6px;margin-top:6px;">
                 <button type="button" class="btn btn--sm btn-copy-url" data-url={item.url} style="flex:1;">Salin Path</button>
-                {item.source === 'upload' && (
-                  <button type="button" class="btn btn--sm btn--danger btn-del-media" data-name={item.name}>×</button>
+                {isEditor && item.source === 'upload' && (
+                  <button type="button" class="btn btn--sm btn--danger btn-del-media" data-name={item.name} title="Hapus file">×</button>
                 )}
               </div>
             </div>
@@ -58,7 +88,8 @@ const items = listMediaAssets();
         <strong id="lb-title"></strong>
         <button id="lb-close" type="button" class="btn btn--sm">Tutup</button>
       </div>
-      <img id="lb-img" src="" alt="" style="max-width:100%;max-height:70vh;border-radius:10px;background:#f1f5f9;" />
+      <img id="lb-img" src="" alt="" style="max-width:100%;max-height:70vh;border-radius:10px;background:#f1f5f9;display:none;margin:0 auto;" />
+      <video id="lb-vid" src="" controls style="max-width:100%;max-height:70vh;border-radius:10px;background:#111;display:none;margin:0 auto;"></video>
     </div>
   </div>
 
@@ -85,6 +116,7 @@ const items = listMediaAssets();
     async function uploadFiles(files) {
       if (!files || files.length === 0) return;
       let okCount = 0;
+      window.showToast('Mengunggah ' + files.length + ' file...');
       for (const file of files) {
         const fd = new FormData();
         fd.append('file', file);
@@ -94,7 +126,7 @@ const items = listMediaAssets();
         else okCount++;
       }
       if (okCount > 0) {
-        window.showToast(okCount + ' gambar berhasil diupload!');
+        window.showToast(okCount + ' file berhasil diupload!');
         setTimeout(() => location.reload(), 500);
       }
     }
@@ -111,15 +143,30 @@ const items = listMediaAssets();
     });
 
     const lb = document.getElementById('lightbox-modal');
-    document.querySelectorAll('.media-preview-trigger').forEach((img) => {
-      img.addEventListener('click', () => {
-        document.getElementById('lb-img').src = img.dataset.previewSrc;
-        document.getElementById('lb-title').textContent = img.dataset.previewTitle;
+    const lbImg = document.getElementById('lb-img');
+    const lbVid = document.getElementById('lb-vid');
+    function closeLb() {
+      lb?.classList.remove('is-open');
+      if (lbVid) { lbVid.pause(); lbVid.removeAttribute('src'); }
+    }
+    document.querySelectorAll('.media-preview-trigger').forEach((el) => {
+      el.addEventListener('click', () => {
+        const isVid = el.dataset.previewVideo === '1';
+        document.getElementById('lb-title').textContent = el.dataset.previewTitle;
+        if (isVid) {
+          lbImg.style.display = 'none';
+          lbVid.src = el.dataset.previewSrc;
+          lbVid.style.display = 'block';
+        } else {
+          lbVid.style.display = 'none';
+          lbImg.src = el.dataset.previewSrc;
+          lbImg.style.display = 'block';
+        }
         lb.classList.add('is-open');
       });
     });
-    document.getElementById('lb-close')?.addEventListener('click', () => lb.classList.remove('is-open'));
-    lb?.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('is-open'); });
+    document.getElementById('lb-close')?.addEventListener('click', closeLb);
+    lb?.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
 
     document.querySelectorAll('.btn-copy-url').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -136,7 +183,9 @@ const items = listMediaAssets();
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: btn.dataset.name }),
         });
-        if (res.ok) location.reload();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return window.showToast(data.error || 'Gagal menghapus file', false);
+        location.reload();
       });
     });
   </script>

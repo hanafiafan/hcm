@@ -10,6 +10,17 @@ if (!canEditPages(user)) return Astro.redirect('/');
 
 const leads = await dbAll<LeadRow>('SELECT * FROM leads ORDER BY created_at DESC');
 const newCount = leads.filter((l) => l.status === 'baru').length;
+const contactedCount = leads.filter((l) => l.status === 'dihubungi').length;
+const closingCount = leads.filter((l) => l.status === 'closing').length;
+const archivedCount = leads.filter((l) => l.status === 'arsip').length;
+
+function toWaHref(contact: string, name: string, brand: string): string | null {
+  const digits = contact.replace(/[^\d+]/g, '').replace(/^\+/, '');
+  if (digits.length < 9) return null;
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+  const msg = `Halo ${name}${brand ? ` (${brand})` : ''}, terima kasih sudah menghubungi HAN Creative Marketing. Ada yang bisa kami bantu diskusikan untuk brand Anda?`;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`;
+}
 ---
 <AdminLayout title="Kotak Masuk Leads (Formulir Kontak & Bedah Brand)" activeNav="leads" user={user}>
   <a slot="actions" href="/api/admin/leads?format=csv" class="btn">↓ Ekspor CSV / Excel</a>
@@ -27,9 +38,9 @@ const newCount = leads.filter((l) => l.status === 'baru').length;
       <div class="cat-tabs" id="lead-tabs">
         <button type="button" class="cat-tab is-active" data-st="">Semua ({leads.length})</button>
         <button type="button" class="cat-tab" data-st="baru">Baru ({newCount})</button>
-        <button type="button" class="cat-tab" data-st="dihubungi">Sudah Dihubungi</button>
-        <button type="button" class="cat-tab" data-st="closing">Closing</button>
-        <button type="button" class="cat-tab" data-st="arsip">Arsip</button>
+        <button type="button" class="cat-tab" data-st="dihubungi">Sudah Dihubungi ({contactedCount})</button>
+        <button type="button" class="cat-tab" data-st="closing">Closing ({closingCount})</button>
+        <button type="button" class="cat-tab" data-st="arsip">Arsip ({archivedCount})</button>
       </div>
 
       {leads.length === 0 ? (
@@ -47,7 +58,9 @@ const newCount = leads.filter((l) => l.status === 'baru').length;
               </tr>
             </thead>
             <tbody>
-              {leads.map((l) => (
+              {leads.map((l) => {
+                const waHref = toWaHref(l.contact || '', l.name, l.brand);
+                return (
                 <tr data-status={l.status} data-search={`${l.name} ${l.brand} ${l.services} ${l.message}`.toLowerCase()}>
                   <td>
                     <strong>{l.name}</strong>
@@ -69,11 +82,15 @@ const newCount = leads.filter((l) => l.status === 'baru').length;
                     <input class="input lead-notes" data-id={l.id} value={l.notes} placeholder="Catatan follow-up..." />
                   </td>
                   <td style="text-align:right;white-space:nowrap;">
+                    {waHref && (
+                      <a class="btn btn--sm" href={waHref} target="_blank" rel="noopener" style="border-color:#16a34a;color:#15803d;">Balas WA ↗</a>
+                    )}
                     <button type="button" class="btn btn--sm btn--primary btn-save-lead" data-id={l.id}>Simpan</button>
                     <button type="button" class="btn btn--sm btn--danger btn-del-lead" data-id={l.id}>Hapus</button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -114,6 +131,8 @@ const newCount = leads.filter((l) => l.status === 'baru').length;
           body: JSON.stringify({ id, status, notes }),
         });
         if (!res.ok) return window.showToast('Gagal menyimpan status lead', false);
+        const tr = btn.closest('tr');
+        if (tr) tr.dataset.status = status;
         window.showToast('Status lead diperbarui!');
       });
     });

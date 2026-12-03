@@ -13,7 +13,7 @@ if (user) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Masuk — HCM Studio</title>
+  <title>Masuk — Admin HAN Creative Marketing</title>
   <style>
     @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
     @font-face{font-family:"Cabinet Grotesk";src:url("/assets/fonts/CabinetGrotesk-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
@@ -22,28 +22,35 @@ if (user) {
 <body>
   <div class="auth-wrap">
     <div class="auth-card">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border);">
-        <span class="brand__mark" style="width:32px;height:32px;">HCM</span>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border-light);">
+        <span class="brand__mark" style="width:38px;height:38px;font-size:13px;">HCM</span>
         <div>
-          <h1 style="margin:0;font-size:16px;font-weight:700;">HCM Studio CMS</h1>
-          <div class="muted">cms.hancreativemarketing.com</div>
+          <h1 style="margin:0;font-size:17px;font-weight:800;">HAN Creative Marketing</h1>
+          <div class="muted">Panel Pengelola Website &amp; Analitik</div>
         </div>
       </div>
 
       <form id="login-form">
         <div class="field">
-          <label for="email">Email</label>
-          <input class="input" id="email" name="email" type="email" required autocomplete="username" placeholder="admin@hancreativemarketing.com" />
+          <label for="email">Email Akun</label>
+          <input class="input" id="email" name="email" type="email" required autocomplete="username" placeholder="nama@hancreativemarketing.com" />
         </div>
         <div class="field">
           <label for="password">Password</label>
-          <input class="input" id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+          <div style="display:flex;gap:6px;">
+            <input class="input" id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+            <button type="button" id="toggle-pw" class="btn btn--sm" style="white-space:nowrap;">Lihat</button>
+          </div>
         </div>
-        <div id="login-err" style="color:var(--danger);font-size:12px;margin-bottom:12px;display:none;"></div>
-        <button id="login-btn" type="submit" class="btn btn--primary" style="width:100%;padding:9px;">
-          Masuk
+        <div id="login-err" class="notice" style="display:none;background:#fcf0f1;border-color:#f0b8b8;color:#b32d2e;padding:8px 10px;border-radius:4px;font-size:12.5px;margin-bottom:12px;"></div>
+        <button id="login-btn" type="submit" class="btn btn--primary" style="width:100%;padding:10px;font-size:14px;">
+          Masuk ke Panel Admin
         </button>
       </form>
+
+      <p class="muted" style="margin:14px 0 0;text-align:center;line-height:1.45;">
+        Belum punya akun atau lupa password? Hubungi Administrator tim HCM di menu <em>Pengguna &amp; Role</em>.
+      </p>
     </div>
   </div>
 
@@ -51,12 +58,20 @@ if (user) {
     const form = document.getElementById('login-form');
     const errEl = document.getElementById('login-err');
     const btn = document.getElementById('login-btn');
+    const pwEl = document.getElementById('password');
+    const togEl = document.getElementById('toggle-pw');
+
+    togEl?.addEventListener('click', () => {
+      const show = pwEl.type === 'password';
+      pwEl.type = show ? 'text' : 'password';
+      togEl.textContent = show ? 'Tutup' : 'Lihat';
+    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       errEl.style.display = 'none';
       btn.disabled = true;
-      btn.textContent = 'Memeriksa...';
+      btn.textContent = 'Memeriksa akun...';
 
       const fd = new FormData(form);
       try {
@@ -75,7 +90,7 @@ if (user) {
         errEl.textContent = err.message;
         errEl.style.display = 'block';
         btn.disabled = false;
-        btn.textContent = 'Masuk';
+        btn.textContent = 'Masuk ke Panel Admin';
       }
     });
   </script>

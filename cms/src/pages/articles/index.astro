@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getSessionUser } from '../../lib/auth';
+import { canEditPages, getSessionUser } from '../../lib/auth';
 import { dbAll } from '../../lib/db';
 import { estimateReadMinutes, extractArticleFromPage, formatIndonesianDate } from '../../lib/articles';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
+const isEditor = canEditPages(user);
 
 const rows = await dbAll<{
   slug: string;
@@ -21,6 +22,8 @@ const rows = await dbAll<{
 const articles = rows
   .map(extractArticleFromPage)
   .sort((a, b) => (a.publishedDate < b.publishedDate ? 1 : -1));
+const publishedCount = articles.filter((a) => a.status === 'published').length;
+const draftCount = articles.length - publishedCount;
 ---
 <AdminLayout title="Artikel / Berita" activeNav="articles" user={user}>
   <a slot="actions" href="/articles/new" class="btn btn--primary">+ Tambah Artikel Baru</a>
@@ -28,9 +31,16 @@ const articles = rows
   <div class="postbox">
     <div class="postbox__head">
       <h2>Semua Artikel Berita ({articles.length})</h2>
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input id="art-search" class="input" style="width:240px;" type="search" placeholder="Cari judul artikel..." />
-        <a href="/pages/berita" class="btn btn--sm">Edit Halaman Induk /berita</a>
+        {isEditor && <a href="/pages/berita" class="btn btn--sm">Edit Halaman Induk /berita</a>}
+      </div>
+    </div>
+    <div class="postbox__body" style="padding-bottom:0;">
+      <div class="cat-tabs" id="art-tabs">
+        <button type="button" class="cat-tab is-active" data-st="">Semua ({articles.length})</button>
+        <button type="button" class="cat-tab" data-st="published">Tayang ({publishedCount})</button>
+        <button type="button" class="cat-tab" data-st="draft">Konsep / Draft ({draftCount})</button>
       </div>
     </div>
 
@@ -48,7 +58,7 @@ const articles = rows
         </thead>
         <tbody>
           {articles.map((a) => (
-            <tr data-search={`${a.title} ${a.excerpt} ${a.category}`.toLowerCase()}>
+            <tr data-search={`${a.title} ${a.excerpt} ${a.category}`.toLowerCase()} data-status={a.status}>
               <td>
                 <img
                   src={a.coverImage.startsWith('/') ? a.coverImage : `/${a.coverImage}`}
@@ -66,7 +76,10 @@ const articles = rows
               <td class="muted">{formatIndonesianDate(a.publishedDate)}</td>
               <td style="text-align:right;white-space:nowrap;">
                 <a class="btn btn--sm btn--primary" href={`/articles/${a.slug}`}>Edit Artikel</a>
-                <button type="button" class="btn btn--sm btn--danger btn-del-art" data-slug={a.slug} data-title={a.title}>Hapus</button>
+                <button type="button" class="btn btn--sm btn-copy-art" data-slug={`/${a.slug}`} title="Salin path URL">Salin Link</button>
+                {isEditor && (
+                  <button type="button" class="btn btn--sm btn--danger btn-del-art" data-slug={a.slug} data-title={a.title}>Hapus</button>
+                )}
               </td>
             </tr>
           ))}
@@ -77,11 +90,30 @@ const articles = rows
 
   <script is:inline>
     const qIn = document.getElementById('art-search');
+    const aTabs = Array.from(document.querySelectorAll('#art-tabs .cat-tab'));
     const rows = Array.from(document.querySelectorAll('#art-table tbody tr'));
-    qIn?.addEventListener('input', () => {
+    let activeSt = '';
+
+    function filterArts() {
       const q = (qIn.value || '').trim().toLowerCase();
       rows.forEach((r) => {
-        r.style.display = !q || r.dataset.search.includes(q) ? '' : 'none';
+        const okQ = !q || r.dataset.search.includes(q);
+        const okS = !activeSt || r.dataset.status === activeSt;
+        r.style.display = okQ && okS ? '' : 'none';
+      });
+    }
+    qIn?.addEventListener('input', filterArts);
+    aTabs.forEach((t) => t.addEventListener('click', () => {
+      aTabs.forEach((x) => x.classList.remove('is-active'));
+      t.classList.add('is-active');
+      activeSt = t.dataset.st || '';
+      filterArts();
+    }));
+
+    document.querySelectorAll('.btn-copy-art').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(btn.dataset.slug);
+        window.showToast('Link disalin: ' + btn.dataset.slug);
       });
     });
 

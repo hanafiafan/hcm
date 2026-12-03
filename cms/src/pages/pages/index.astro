@@ -1,10 +1,11 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getSessionUser } from '../../lib/auth';
+import { canEditPages, getSessionUser } from '../../lib/auth';
 import { dbAll } from '../../lib/db';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
 
 const pages = await dbAll<{
   slug: string;
@@ -48,8 +49,8 @@ const initialCat = Astro.url.searchParams.get('cat') || '';
       <input id="search-input" class="input" style="max-width:320px;" type="search" placeholder="Cari halaman, judul, deskripsi..." />
       <select id="status-filter" class="select" style="max-width:160px;">
         <option value="">Semua Status</option>
-        <option value="published">Published</option>
-        <option value="draft">Draft</option>
+        <option value="published">Tayang</option>
+        <option value="draft">Konsep (Draft)</option>
       </select>
       <span id="filter-count" class="muted" style="margin-left:auto;">{pages.length} halaman</span>
     </div>
@@ -80,8 +81,8 @@ const initialCat = Astro.url.searchParams.get('cat') || '';
                 <div style="font-weight:600;">{p.title}</div>
                 <div class="muted">{p.description.slice(0, 100)}{p.description.length > 100 ? '...' : ''}</div>
               </td>
-              <td><span class="badge badge--cat">{p.category}</span></td>
-              <td><span class={`badge badge--${p.status}`}>{p.status}</span></td>
+              <td><span class="badge badge--cat">{categories.find((c) => c.key === p.category)?.label || p.category}</span></td>
+              <td><span class={`badge badge--${p.status}`}>{p.status === 'published' ? 'Tayang' : 'Konsep'}</span></td>
               <td class="muted">
                 {p.updated_at.slice(0, 10)}
                 <div>{p.updated_by}</div>

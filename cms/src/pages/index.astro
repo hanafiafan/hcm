@@ -5,7 +5,7 @@ import { canEditPages, canManageSystem, canManageUsers, getSessionUser, normaliz
 import { dbAll, dbGet } from '../lib/db';
 import { listMediaAssets } from '../lib/media';
 import { getPluginsConfig } from '../lib/plugins';
-import { extractFaqs, extractTestimonials } from '../lib/structured';
+import { extractFaqs, extractPartnerLogos, extractTeamMembers, extractTestimonials } from '../lib/structured';
 import { getSiteConfig } from '../lib/tokens';
 
 const user = await getSessionUser(Astro.cookies);
@@ -45,8 +45,17 @@ const isEditor = canEditPages(user);
 const userRoleLabel = ROLE_LABELS[normalizeRole(user.role)];
 
 const homePage = pages.find((p) => p.slug === 'index');
+const aboutPage = pages.find((p) => p.slug === 'tentang');
 const testimonialsCount = homePage ? extractTestimonials(homePage.html_content).length : 0;
 const homeFaqsCount = homePage ? extractFaqs(homePage.html_content).length : 0;
+const dummyChecklistCount = [
+  homePage ? extractPartnerLogos(homePage.html_content).some((l) => l.src.includes('mitra-') || l.alt.toLowerCase().includes('dummy')) : false,
+  aboutPage ? extractTeamMembers(aboutPage.html_content).some((m) => m.name.includes('Nama Anggota') || m.photo.includes('tim-')) : false,
+  homePage ? extractTestimonials(homePage.html_content).some((t) => t.quote.includes('Contoh testimoni') || t.name.includes('Nama Klien')) : false,
+  articles.some((a) => a.html_content.includes('kosong-1x1.jpg')),
+  caseStudies.some((c) => c.html_content.includes('Nama brand menyusul')),
+  homePage ? homePage.html_content.includes('showreel-hcm.mp4') : false,
+].filter(Boolean).length;
 
 const maxDashViews = Math.max(1, ...analyticsReport.dailySeries.map((d) => d.pageviews));
 const activePixels = [
@@ -437,9 +446,15 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
               <div class="dash-ready__item">
                 <div>
                   <strong>Verifikasi Data Contoh (Dummy)</strong>
-                  <span>Pastikan angka klaim, testimoni &amp; kontak sudah data asli</span>
+                  <span>
+                    {dummyChecklistCount > 0
+                      ? `Masih ada ${dummyChecklistCount} kelompok data contoh yang perlu diganti data asli`
+                      : 'Semua logo, tim, testimoni & media sudah menggunakan data asli'}
+                  </span>
                 </div>
-                <a href="/checklist" class="btn btn--sm">Periksa</a>
+                <a href="/checklist" class={`btn btn--sm ${dummyChecklistCount > 0 ? 'btn--primary' : ''}`}>
+                  {dummyChecklistCount > 0 ? `Periksa (${dummyChecklistCount})` : 'Sudah Siap'}
+                </a>
               </div>
 
               {isAdmin && (
