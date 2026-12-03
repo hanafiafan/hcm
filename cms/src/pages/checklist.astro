@@ -90,10 +90,11 @@ const pct = Math.round((doneTotal / totalChecks) * 100);
   <div class="postbox" style="margin-bottom:16px;">
     <div class="postbox__head">
       <h2>Kesiapan Konten Asli: {doneTotal} dari {totalChecks} bagian selesai ({pct}%)</h2>
+      <span class="hcm-label">{pct === 100 ? 'Siap Tayang Penuh' : 'Perlu Dilengkapi'}</span>
     </div>
     <div class="postbox__body">
-      <div style="height:10px;background:#e7e8ea;border-radius:99px;overflow:hidden;">
-        <div style={`height:100%;width:${pct}%;background:var(--hcm-blue);transition:width .25s;`}></div>
+      <div style="height:12px;background:#eef1ff;border:1px solid #d5ddff;border-radius:99px;overflow:hidden;">
+        <div style={`height:100%;width:${pct}%;background:linear-gradient(90deg, #1730fc 0%, #ff2fa9 100%);transition:width .25s;border-radius:99px;`}></div>
       </div>
     </div>
   </div>

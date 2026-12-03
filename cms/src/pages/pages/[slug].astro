@@ -1,12 +1,13 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getSessionUser } from '../../lib/auth';
+import { canEditPages, getSessionUser } from '../../lib/auth';
 import { dbAll, dbGet } from '../../lib/db';
 import { extractEditableContent } from '../../lib/html-blocks';
 import { getSiteConfig } from '../../lib/tokens';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
 
 const slug = Astro.params.slug || 'index';
 const page = await dbGet<{
@@ -65,7 +66,7 @@ const groupedSections = sections.map((sec) => ({
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:16px;">{slug === 'index' ? '/ (Beranda)' : `/${slug}`}</strong>
-          <span class={`badge badge--${page.status}`}>{page.status}</span>
+          <span class={`badge badge--${page.status}`}>{page.status === 'published' ? 'Tayang' : 'Konsep'}</span>
           <span class="badge badge--cat">{page.category}</span>
           <span id="dirty-badge" class="badge badge--dirty" style="display:none;">● Belum disimpan</span>
         </div>
@@ -75,9 +76,9 @@ const groupedSections = sections.map((sec) => ({
       </div>
 
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <select id="page-status" class="select" style="width:130px;">
-          <option value="published" selected={page.status === 'published'}>Published</option>
-          <option value="draft" selected={page.status === 'draft'}>Draft</option>
+        <select id="page-status" class="select" style="width:140px;">
+          <option value="published" selected={page.status === 'published'}>Tayang</option>
+          <option value="draft" selected={page.status === 'draft'}>Konsep (Draft)</option>
         </select>
         <input id="save-note" class="input" style="width:200px;" placeholder="Catatan revisi (opsional)" />
         {slug !== 'index' && slug !== '404' && (

@@ -12,16 +12,47 @@ const rows = await dbAll<{ slug: string; html_content: string; updated_at: strin
   "SELECT slug, html_content, updated_at FROM pages WHERE slug LIKE 'layanan-%' AND slug != 'layanan-web-konten' ORDER BY slug ASC",
 );
 const items = rows.map(extractServicePage);
+
+const serviceShapes: Record<string, { bg: string; color: string; svg: string }> = {
+  'layanan-marketplace-ads': {
+    bg: '#eef1ff',
+    color: '#6b5ce7',
+    svg: '<path d="M50 8 L60 22 L77 16 L76 34 L92 42 L81 56 L89 72 L72 77 L71 94 L54 86 L40 96 L33 80 L15 83 L19 66 L4 56 L16 42 L11 25 L28 24 L34 8 L49 18 Z" fill="currentColor"/>',
+  },
+  'layanan-creative-visual': {
+    bg: '#fff0f7',
+    color: '#ff2fa9',
+    svg: '<circle cx="50" cy="24" r="20" fill="currentColor"/><circle cx="76" cy="50" r="20" fill="currentColor"/><circle cx="50" cy="76" r="20" fill="currentColor"/><circle cx="24" cy="50" r="20" fill="currentColor"/><circle cx="50" cy="50" r="11" fill="#fff"/>',
+  },
+  'layanan-website': {
+    bg: '#fef9c3',
+    color: '#ca8a04',
+    svg: '<path d="M50 5 L59 32 L87 22 L69 44 L95 57 L66 64 L78 90 L50 74 L22 90 L34 64 L5 57 L31 44 L13 22 L41 32 Z" fill="currentColor"/>',
+  },
+  'layanan-konten': {
+    bg: '#fff1ed',
+    color: '#ea580c',
+    svg: '<path d="M50 4 L58 29 L82 14 L71 39 L96 42 L74 58 L91 79 L64 76 L62 98 L45 79 L24 93 L29 68 L4 66 L25 49 L9 29 L35 34 Z" fill="currentColor"/>',
+  },
+  'layanan-kol-live': {
+    bg: '#dcfce7',
+    color: '#16a34a',
+    svg: '<circle cx="34" cy="34" r="24" fill="currentColor"/><circle cx="66" cy="34" r="24" fill="currentColor"/><circle cx="34" cy="66" r="24" fill="currentColor"/><circle cx="66" cy="66" r="24" fill="currentColor"/>',
+  },
+};
 ---
 <AdminLayout title="Layanan HCM" activeNav="services" user={user}>
   <a slot="actions" href="/pages/layanan" class="btn">Edit Halaman Induk /layanan</a>
 
   <div class="info-guide">
-    Pilih salah satu dari 5 layanan utama di bawah untuk mengubah penawaran, sub-layanan, target hasil, atau gambar/video layanannya dengan mudah.
+    Pilih salah satu dari <strong>5 Lini Layanan Utama HAN Creative Marketing</strong> di bawah untuk mengubah penawaran, sub-layanan, target hasil, atau gambar/video layanannya dengan mudah.
   </div>
 
   <div class="postbox">
-    <div class="postbox__head"><h2>5 Lini Layanan Utama ({items.length})</h2></div>
+    <div class="postbox__head">
+      <h2>5 Lini Layanan Utama ({items.length})</h2>
+      <span class="hcm-label">Lima Lini, Satu Tim</span>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -34,21 +65,31 @@ const items = rows.map(extractServicePage);
           </tr>
         </thead>
         <tbody>
-          {items.map((svc) => (
-            <tr>
-              <td>
-                <a href={`/services/${svc.slug}`}><strong>{svc.title}</strong></a>
-                <div class="muted">{svc.leadText.slice(0, 100)}{svc.leadText.length > 100 ? '…' : ''}</div>
-              </td>
-              <td class="muted">{svc.subItems.length} item</td>
-              <td class="muted">{svc.outcomes.length} hasil</td>
-              <td class="muted">{svc.updatedAt.slice(0, 10)}</td>
-              <td style="text-align:right;white-space:nowrap;">
-                <a class="btn btn--sm btn--primary" href={`/services/${svc.slug}`}>Ubah Layanan</a>
-                <a class="btn btn--sm" href={`/pages/${svc.slug}`}>Edit Tampilan Penuh</a>
-              </td>
-            </tr>
-          ))}
+          {items.map((svc) => {
+            const shape = serviceShapes[svc.slug] || { bg: '#eef1ff', color: '#1730fc', svg: '<circle cx="50" cy="50" r="34" fill="currentColor"/>' };
+            return (
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:12px;">
+                    <span style={`width:38px;height:38px;border-radius:10px;background:${shape.bg};color:${shape.color};display:grid;place-items:center;flex-shrink:0;`}>
+                      <svg width="20" height="20" viewBox="0 0 100 100" set:html={shape.svg} />
+                    </span>
+                    <div>
+                      <a href={`/services/${svc.slug}`}><strong>{svc.title}</strong></a>
+                      <div class="muted">{svc.leadText.slice(0, 96)}{svc.leadText.length > 96 ? '…' : ''}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="muted">{svc.subItems.length} item</td>
+                <td class="muted">{svc.outcomes.length} hasil</td>
+                <td class="muted">{svc.updatedAt.slice(0, 10)}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <a class="btn btn--sm btn--primary" href={`/services/${svc.slug}`}>Ubah Layanan</a>
+                  <a class="btn btn--sm" href={`/pages/${svc.slug}`}>Edit Tampilan Penuh</a>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
