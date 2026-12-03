@@ -28,6 +28,12 @@ const data = row ? extractHomeHero(row.html_content) : null;
         <div class="postbox">
           <div class="postbox__head"><h2>Judul Utama &amp; Kalimat Pembuka</h2></div>
           <div class="postbox__body">
+            <div style="padding:10px 12px;margin-bottom:12px;border-radius:6px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;">
+              <div style="font-size:11px;opacity:.75;margin-bottom:4px;">Pratinjau Teks Utama Hero:</div>
+              <div id="hh-preview-line" style="font-size:17px;font-weight:800;letter-spacing:-.01em;">
+                {data.lead} — {data.word1} {data.connector} {data.word2}
+              </div>
+            </div>
             <div class="field"><label>Teks Atas (Nama Brand)</label><input class="input" id="hh-lead" value={data.lead} /></div>
             <div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:8px;">
               <div class="field"><label>Kata Besar 1</label><input class="input" id="hh-w1" value={data.word1} /></div>
@@ -58,9 +64,27 @@ const data = row ? extractHomeHero(row.html_content) : null;
             <div style="display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start;">
               <img id="hh-poster-prev" src={`/${data.showreelPoster}`} alt="Poster Showreel" style="width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
               <div>
-                <div class="field"><label>Gambar Poster (Thumb)</label><input class="input" id="hh-poster" value={data.showreelPoster} /></div>
-                <div class="field"><label>Video Desktop (.mp4)</label><input class="input" id="hh-vdesk" value={data.showreelDesktop} /></div>
-                <div class="field" style="margin-bottom:0;"><label>Video HP / Mobile (.mp4)</label><input class="input" id="hh-vmob" value={data.showreelMobile} /></div>
+                <div class="field">
+                  <label>Gambar Poster (Thumb)</label>
+                  <div style="display:flex;gap:6px;">
+                    <input class="input" id="hh-poster" value={data.showreelPoster} />
+                    <button type="button" class="btn btn--sm hh-pick" data-target="hh-poster" data-kind="image" style="white-space:nowrap;">Pilih</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Video Desktop (.mp4)</label>
+                  <div style="display:flex;gap:6px;">
+                    <input class="input" id="hh-vdesk" value={data.showreelDesktop} />
+                    <button type="button" class="btn btn--sm hh-pick" data-target="hh-vdesk" data-kind="video" style="white-space:nowrap;">Pilih</button>
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>Video HP / Mobile (.mp4)</label>
+                  <div style="display:flex;gap:6px;">
+                    <input class="input" id="hh-vmob" value={data.showreelMobile} />
+                    <button type="button" class="btn btn--sm hh-pick" data-target="hh-vmob" data-kind="video" style="white-space:nowrap;">Pilih</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -161,6 +185,47 @@ const data = row ? extractHomeHero(row.html_content) : null;
       const out = await res.json();
       if (!res.ok) return window.showToast(out.error || 'Gagal menyimpan', false);
       window.showToast('Hero, Showreel & Statistik Beranda disimpan!');
+    });
+
+    function updateHeroPreview() {
+      const el = document.getElementById('hh-preview-line');
+      if (!el) return;
+      const lead = document.getElementById('hh-lead')?.value || '';
+      const w1 = document.getElementById('hh-w1')?.value || '';
+      const conn = document.getElementById('hh-conn')?.value || '';
+      const w2 = document.getElementById('hh-w2')?.value || '';
+      el.textContent = `${lead} — ${w1} ${conn} ${w2}`;
+    }
+    ['hh-lead', 'hh-w1', 'hh-conn', 'hh-w2'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateHeroPreview);
+    });
+
+    document.getElementById('hh-poster')?.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (val) document.getElementById('hh-poster-prev').src = val.startsWith('/') ? val : '/' + val;
+    });
+
+    document.querySelectorAll('.hh-pick').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target;
+        const kind = btn.dataset.kind || '';
+        window.openMediaPicker?.((url) => {
+          const inp = document.getElementById(targetId);
+          if (inp) {
+            inp.value = url.replace(/^\/+/, '');
+            if (targetId === 'hh-poster') {
+              document.getElementById('hh-poster-prev').src = url.startsWith('/') ? url : '/' + url;
+            }
+          }
+        }, kind);
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        document.getElementById('btn-save-hero')?.click();
+      }
     });
 
     if (state) renderStatsAndTags();

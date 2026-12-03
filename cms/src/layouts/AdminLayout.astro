@@ -298,6 +298,31 @@ const fontFaces = [
     </div>
   </div>
 
+  <!-- MODAL MEDIA PICKER GLOBAL (window.openMediaPicker) -->
+  <div id="global-media-modal" class="modal-backdrop">
+    <div class="modal modal--wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <strong style="font-size:16px;">Pilih Gambar atau Video dari Media Library</strong>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <label class="btn btn--primary btn--sm" style="cursor:pointer;">
+            + Upload Baru
+            <input id="gm-upload" type="file" accept="image/*,video/mp4,video/webm" style="display:none;" />
+          </label>
+          <button type="button" id="gm-close" class="btn btn--sm">Tutup</button>
+        </div>
+      </div>
+      <div class="toolbar" style="margin-bottom:10px;">
+        <input id="gm-search" class="input" style="max-width:260px;" type="search" placeholder="Cari nama file..." />
+        <select id="gm-kind" class="select" style="max-width:170px;">
+          <option value="">Semua Tipe</option>
+          <option value="image">Hanya Gambar</option>
+          <option value="video">Hanya Video</option>
+        </select>
+      </div>
+      <div id="gm-grid" class="media-grid" style="max-height:56vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <!-- MODAL CARI CEPAT (CTRL+K) -->
   <div id="cmd-modal" class="modal-backdrop">
     <div class="modal" style="max-width:580px;">
@@ -374,6 +399,77 @@ const fontFaces = [
     });
     document.addEventListener('click', () => quickMenu?.classList.remove('is-open'));
 
+    // Global Media Picker helper: window.openMediaPicker(cb, kind)
+    (function () {
+      const modal = document.getElementById('global-media-modal');
+      const grid = document.getElementById('gm-grid');
+      const searchEl = document.getElementById('gm-search');
+      const kindEl = document.getElementById('gm-kind');
+      const upEl = document.getElementById('gm-upload');
+      let currentCb = null;
+      let allItems = [];
+
+      function renderGm() {
+        if (!grid) return;
+        const q = (searchEl?.value || '').trim().toLowerCase();
+        const k = kindEl?.value || '';
+        const filtered = allItems.filter((it) => {
+          const isVid = /\.(mp4|webm)$/i.test(it.name);
+          if (k === 'video' && !isVid) return false;
+          if (k === 'image' && isVid) return false;
+          return !q || it.name.toLowerCase().includes(q);
+        });
+        grid.innerHTML = filtered.length === 0
+          ? '<p class="muted" style="grid-column:1/-1;margin:12px 0;">Tidak ada file yang cocok.</p>'
+          : filtered.map((it) => {
+              const src = it.source === 'upload' ? it.url : '/' + it.url;
+              const isVid = /\.(mp4|webm)$/i.test(it.name);
+              const thumb = isVid
+                ? `<video src="${src}" muted preload="metadata" style="width:100%;height:112px;object-fit:cover;background:#111;"></video>`
+                : `<img src="${src}" alt="" loading="lazy" />`;
+              return `<div class="media-tile gm-pick" data-url="${it.url}">${thumb}<div class="media-tile__meta"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.name}</div><div class="muted">${isVid ? 'Video' : 'Gambar'} · ${Math.max(1, Math.round(it.size / 1024))} KB</div></div></div>`;
+            }).join('');
+        grid.querySelectorAll('.gm-pick').forEach((tile) => {
+          tile.addEventListener('click', () => {
+            const url = tile.dataset.url;
+            modal?.classList.remove('is-open');
+            if (typeof currentCb === 'function') currentCb(url);
+          });
+        });
+      }
+
+      async function loadGm() {
+        const res = await fetch('/api/admin/media');
+        const data = await res.json();
+        allItems = data.items || [];
+        renderGm();
+      }
+
+      window.openMediaPicker = async function (cb, defaultKind) {
+        currentCb = cb;
+        if (kindEl) kindEl.value = defaultKind || '';
+        if (searchEl) searchEl.value = '';
+        modal?.classList.add('is-open');
+        await loadGm();
+      };
+
+      searchEl?.addEventListener('input', renderGm);
+      kindEl?.addEventListener('change', renderGm);
+      document.getElementById('gm-close')?.addEventListener('click', () => modal?.classList.remove('is-open'));
+      modal?.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('is-open'); });
+      upEl?.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const fd = new FormData();
+        fd.append('file', f);
+        const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) return window.showToast(data.error || 'Upload gagal', false);
+        window.showToast('File berhasil diupload!');
+        await loadGm();
+      });
+    })();
+
     // Quick Jump Command Palette (Ctrl+K)
     const cmdModal = document.getElementById('cmd-modal');
     const cmdInput = document.getElementById('cmd-input');
@@ -410,6 +506,7 @@ const fontFaces = [
       } else if (e.key === 'Escape') {
         closeCmd();
         document.getElementById('profile-modal')?.classList.remove('is-open');
+        document.getElementById('global-media-modal')?.classList.remove('is-open');
       }
     });
 

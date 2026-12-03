@@ -1,11 +1,12 @@
 ---
 import AdminLayout from '../layouts/AdminLayout.astro';
-import { getSessionUser } from '../lib/auth';
+import { canEditPages, getSessionUser } from '../lib/auth';
 import { dbAll } from '../lib/db';
 import { extractFaqs, extractPartnerLogos, extractTeamMembers, extractTestimonials } from '../lib/structured';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
 
 const allPages = await dbAll<{ slug: string; title: string; html_content: string }>(
   'SELECT slug, title, html_content FROM pages ORDER BY slug ASC',

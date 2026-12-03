@@ -1,10 +1,11 @@
 ---
 import AdminLayout from '../layouts/AdminLayout.astro';
-import { getSessionUser } from '../lib/auth';
+import { canEditPages, getSessionUser } from '../lib/auth';
 import { getNavigationConfig } from '../lib/navigation';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
+if (!canEditPages(user)) return Astro.redirect('/');
 
 const nav = await getNavigationConfig();
 ---

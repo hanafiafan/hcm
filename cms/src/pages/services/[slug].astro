@@ -27,10 +27,15 @@ const svc = extractServicePage(row);
         <div class="field"><label>Judul Layanan</label><input class="input" id="svc-title" value={svc.title} /></div>
         <div class="field">
           <label>Video Hero (.mp4)
-            <label style="color:var(--hcm-blue);cursor:pointer;font-weight:700;">
-              + Upload Video Baru
-              <input id="svc-vid-up" type="file" accept="video/mp4,video/webm" style="display:none;" />
-            </label>
+            <span style="display:inline-flex;gap:8px;">
+              <button type="button" id="svc-vid-pick" style="background:none;border:0;padding:0;color:var(--hcm-blue);cursor:pointer;font-weight:700;font-family:inherit;font-size:12px;">
+                Pilih dari Media
+              </button>
+              <label style="color:var(--hcm-blue);cursor:pointer;font-weight:700;">
+                + Upload Baru
+                <input id="svc-vid-up" type="file" accept="video/mp4,video/webm" style="display:none;" />
+              </label>
+            </span>
           </label>
           <input class="input" id="svc-video" value={svc.heroVideo} />
         </div>
@@ -126,6 +131,12 @@ const svc = extractServicePage(row);
         outcomes[Number(el.dataset.i)][el.dataset.f] = el.value;
       }));
     }
+
+    document.getElementById('svc-vid-pick')?.addEventListener('click', () => {
+      window.openMediaPicker?.((url) => {
+        document.getElementById('svc-video').value = url.replace(/^\/+/, '');
+      }, 'video');
+    });
 
     document.getElementById('svc-vid-up')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
