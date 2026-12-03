@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { dbAll, dbRun } from '../../../lib/db';
-import { canManageSystem, getSessionUser, logActivity } from '../../../lib/auth';
+import { dbAll, withTransaction } from '../../../lib/db';
+import { canManageSystem, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
 export const GET: APIRoute = async ({ cookies }) => {
@@ -32,6 +32,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageSystem(user)) return jsonErr('Hanya Administrator yang dapat memulihkan backup.', 403);
 
   try {
@@ -56,32 +57,34 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     const now = new Date().toISOString();
-    for (const s of bundle.settings) {
-      if (!s.key || typeof s.value_json !== 'string') continue;
-      await dbRun(
-        'INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at',
-        [s.key, s.value_json, s.updated_at || now],
-      );
-    }
+    await withTransaction(async (txRun) => {
+      for (const s of bundle.settings!) {
+        if (!s.key || typeof s.value_json !== 'string') continue;
+        await txRun(
+          'INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at',
+          [s.key, s.value_json, s.updated_at || now],
+        );
+      }
 
-    for (const p of bundle.pages) {
-      if (!p.slug || !p.html_content || !p.meta_json) continue;
-      await dbRun(
-        'INSERT INTO pages (slug, title, description, lang, category, status, meta_json, html_content, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET title = excluded.title, description = excluded.description, lang = excluded.lang, category = excluded.category, status = excluded.status, meta_json = excluded.meta_json, html_content = excluded.html_content, updated_at = excluded.updated_at, updated_by = excluded.updated_by',
-        [
-          p.slug,
-          p.title || p.slug,
-          p.description || '',
-          p.lang || 'id',
-          p.category || 'umum',
-          p.status || 'published',
-          p.meta_json,
-          p.html_content,
-          p.updated_at || now,
-          user.email,
-        ],
-      );
-    }
+      for (const p of bundle.pages!) {
+        if (!p.slug || !p.html_content || !p.meta_json) continue;
+        await txRun(
+          'INSERT INTO pages (slug, title, description, lang, category, status, meta_json, html_content, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO UPDATE SET title = excluded.title, description = excluded.description, lang = excluded.lang, category = excluded.category, status = excluded.status, meta_json = excluded.meta_json, html_content = excluded.html_content, updated_at = excluded.updated_at, updated_by = excluded.updated_by',
+          [
+            p.slug,
+            p.title || p.slug,
+            p.description || '',
+            p.lang || 'id',
+            p.category || 'umum',
+            p.status || 'published',
+            p.meta_json,
+            p.html_content,
+            p.updated_at || now,
+            user.email,
+          ],
+        );
+      }
+    });
 
     await logActivity(user.email, 'restore_backup', 'database', `Memulihkan ${bundle.pages.length} halaman dari backup JSON`);
     return jsonOk({ ok: true, restoredPages: bundle.pages.length });

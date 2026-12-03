@@ -270,13 +270,18 @@ async function getGoogleAccessToken(saJsonRaw: string): Promise<string> {
   const sa = JSON.parse(saJsonRaw) as { client_email?: string; private_key?: string; token_uri?: string };
   if (!sa.client_email || !sa.private_key) throw new Error('JSON Service Account tidak lengkap.');
 
+  const tokenEndpoint = 'https://oauth2.googleapis.com/token';
+  if (sa.token_uri && sa.token_uri !== tokenEndpoint) {
+    throw new Error('token_uri Service Account harus menggunakan https://oauth2.googleapis.com/token');
+  }
+
   const now = Math.floor(Date.now() / 1000);
   const b64 = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url');
   const header = b64({ alg: 'RS256', typ: 'JWT' });
   const claim = b64({
     iss: sa.client_email,
     scope: 'https://www.googleapis.com/auth/analytics.readonly',
-    aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
+    aud: tokenEndpoint,
     exp: now + 3600,
     iat: now,
   });
@@ -285,7 +290,7 @@ async function getGoogleAccessToken(saJsonRaw: string): Promise<string> {
   signer.update(`${header}.${claim}`);
   const sig = signer.sign(sa.private_key, 'base64url');
 
-  const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+  const res = await fetch(tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({

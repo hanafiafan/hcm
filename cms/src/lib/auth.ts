@@ -62,6 +62,8 @@ export async function createSession(userId: string): Promise<{ id: string; expir
   const id = crypto.randomBytes(32).toString('hex');
   const now = new Date();
   const expires = new Date(now.getTime() + SESSION_TTL_MS);
+  // Housekeeping: purge expired sessions opportunistically
+  await dbRun('DELETE FROM sessions WHERE expires_at < ?', [now.toISOString()]).catch(() => {});
   await dbRun(
     'INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
     [id, userId, expires.toISOString(), now.toISOString()],
@@ -139,4 +141,51 @@ export async function logActivity(actor: string, action: string, target: string,
 export async function hasAnyApiKeys(): Promise<boolean> {
   const rows = await dbAll<{ id: string }>('SELECT id FROM api_keys LIMIT 1');
   return rows.length > 0;
+}
+
+const rateBuckets = new Map<string, number[]>();
+
+export function getClientIp(request: Request): string {
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const xff = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  if (xff) return xff;
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+}
+
+export function checkRateLimit(scope: string, key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucketKey = `${scope}:${key}`;
+  const prev = (rateBuckets.get(bucketKey) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxRequests) {
+    rateBuckets.set(bucketKey, prev);
+    return false;
+  }
+  prev.push(now);
+  rateBuckets.set(bucketKey, prev);
+  if (rateBuckets.size > 2000) {
+    for (const [k, list] of rateBuckets.entries()) {
+      if (list.every((ts) => now - ts >= windowMs)) rateBuckets.delete(k);
+    }
+  }
+  return true;
+}
+
+export function verifySameOrigin(request: Request): boolean {
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite === 'cross-site') return false;
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const expectedHosts = new Set<string>();
+    const hostHdr = request.headers.get('x-forwarded-host') || request.headers.get('host');
+    if (hostHdr) expectedHosts.add(hostHdr.toLowerCase());
+    if (process.env.CMS_PUBLIC_URL) {
+      expectedHosts.add(new URL(process.env.CMS_PUBLIC_URL).host.toLowerCase());
+    }
+    return expectedHosts.size === 0 || expectedHosts.has(originHost);
+  } catch {
+    return false;
+  }
 }

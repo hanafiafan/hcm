@@ -7,6 +7,7 @@ import {
   hashPassword,
   logActivity,
   normalizeRole,
+  verifySameOrigin,
   type UserRole,
 } from '../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../lib/response';
@@ -30,6 +31,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageUsers(user)) return jsonErr('Hanya Administrator yang dapat membuat akun baru.', 403);
 
   try {
@@ -76,6 +78,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 export const PUT: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageUsers(user)) return jsonErr('Hanya Administrator yang dapat mengubah akun.', 403);
 
   try {
@@ -122,6 +125,7 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
 export const DELETE: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageUsers(user)) return jsonErr('Hanya Administrator yang dapat menghapus akun.', 403);
 
   const body = (await request.json()) as { id?: string };

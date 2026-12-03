@@ -1,9 +1,15 @@
 import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbAll, dbGet, dbRun } from '../../../lib/db';
-import { getSessionUser, logActivity } from '../../../lib/auth';
+import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { buildArticleDocuments, extractArticleFromPage, syncBeritaIndexPage } from '../../../lib/articles';
 import { jsonErr, jsonOk } from '../../../lib/response';
+
+function stripUnsafeArticleScripts(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+}
 
 export const GET: APIRoute = async ({ cookies }) => {
   const user = await getSessionUser(cookies);
@@ -27,6 +33,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
 
   try {
     const body = (await request.json()) as {
@@ -66,7 +73,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const publishedDate = (body.publishedDate || new Date().toISOString().slice(0, 10)).trim();
     const category = (body.category || 'Tips marketplace').trim();
     const coverImage = (body.coverImage || 'assets/img/hcm/kosong-1x1.jpg').trim();
-    const bodyHtml = (body.bodyHtml || '<p>Tulis isi artikel di sini.</p>').trim();
+    const rawBody = (body.bodyHtml || '<p>Tulis isi artikel di sini.</p>').trim();
+    const bodyHtml = canEditPages(user) ? rawBody : stripUnsafeArticleScripts(rawBody);
     const status = body.status === 'draft' ? 'draft' : 'published';
 
     const existingRows = await dbAll<{
@@ -105,6 +113,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 export const PUT: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
 
   try {
     const body = (await request.json()) as {
@@ -159,7 +168,8 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
     const publishedDate = (body.publishedDate || now.slice(0, 10)).trim();
     const category = (body.category || 'Tips marketplace').trim();
     const coverImage = (body.coverImage || 'assets/img/hcm/kosong-1x1.jpg').trim();
-    const bodyHtml = (body.bodyHtml || '<p></p>').trim();
+    const rawBody = (body.bodyHtml || '<p></p>').trim();
+    const bodyHtml = canEditPages(user) ? rawBody : stripUnsafeArticleScripts(rawBody);
     const status = body.status === 'draft' ? 'draft' : 'published';
 
     const doc = buildArticleDocuments(
@@ -185,6 +195,8 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
 export const DELETE: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Hanya Editor/Administrator yang dapat menghapus artikel.', 403);
 
   const body = (await request.json()) as { slug?: string };
   const slug = (body.slug || '').trim();

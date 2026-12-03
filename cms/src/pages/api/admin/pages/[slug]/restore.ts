@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbGet, dbRun } from '../../../../../lib/db';
-import { getSessionUser, logActivity } from '../../../../../lib/auth';
+import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../../../lib/response';
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Hanya Editor/Administrator yang dapat memulihkan revisi.', 403);
 
   const slug = params.slug || '';
   const body = (await request.json()) as { revisionId?: string };

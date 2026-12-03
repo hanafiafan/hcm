@@ -1,8 +1,8 @@
 ---
 import AdminLayout from '../layouts/AdminLayout.astro';
 import { queryAnalyticsReport } from '../lib/analytics';
-import { canEditPages, canManageUsers, getSessionUser } from '../lib/auth';
-import { dbAll, dbGet, getDialect } from '../lib/db';
+import { canEditPages, canManageSystem, canManageUsers, getSessionUser, normalizeRole, ROLE_LABELS } from '../lib/auth';
+import { dbAll, dbGet } from '../lib/db';
 import { listMediaAssets } from '../lib/media';
 import { getPluginsConfig } from '../lib/plugins';
 import { extractFaqs, extractTestimonials } from '../lib/structured';
@@ -11,21 +11,43 @@ import { getSiteConfig } from '../lib/tokens';
 const user = await getSessionUser(Astro.cookies);
 if (!user) return Astro.redirect('/login');
 
-const pages = await dbAll<{ slug: string; title: string; category: string; status: string; updated_at: string; updated_by: string; html_content: string }>(
-  'SELECT slug, title, category, status, updated_at, updated_by, html_content FROM pages ORDER BY updated_at DESC',
-);
-const usersList = await dbAll<{ id: string }>('SELECT id FROM users');
-const logs = await dbAll<{ actor: string; action: string; target: string; detail: string; created_at: string }>(
-  'SELECT actor, action, target, detail, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 8',
-);
-const webhookRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['webhook']);
-const webhook = webhookRow
-  ? (JSON.parse(webhookRow.value_json) as { buildWebhookUrl?: string })
-  : {};
+const [pages, usersList, logs, leadsList, webhookRow, site, plugins, analyticsReport] = await Promise.all([
+  dbAll<{ slug: string; title: string; category: string; status: string; updated_at: string; updated_by: string; html_content: string }>(
+    'SELECT slug, title, category, status, updated_at, updated_by, html_content FROM pages ORDER BY updated_at DESC',
+  ),
+  dbAll<{ id: string }>('SELECT id FROM users'),
+  dbAll<{ actor: string; action: string; target: string; detail: string; created_at: string }>(
+    'SELECT actor, action, target, detail, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 6',
+  ),
+  dbAll<{ id: string; name: string; brand: string; services: string; status: string; created_at: string }>(
+    'SELECT id, name, brand, services, status, created_at FROM leads ORDER BY created_at DESC LIMIT 5',
+  ),
+  dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['webhook']),
+  getSiteConfig(),
+  getPluginsConfig(),
+  queryAnalyticsReport(7),
+]);
 
-const site = await getSiteConfig();
-const plugins = await getPluginsConfig();
-const analyticsReport = await queryAnalyticsReport(7);
+const allLeadsCountRow = await dbGet<{ total: number; baru: number }>(
+  "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END) AS baru FROM leads",
+);
+
+const webhook = webhookRow ? (JSON.parse(webhookRow.value_json) as { buildWebhookUrl?: string }) : {};
+const mediaItems = listMediaAssets();
+const articles = pages.filter((p) => p.slug.startsWith('berita-'));
+const articleDrafts = articles.filter((a) => a.status === 'draft').length;
+const caseStudies = pages.filter((p) => p.slug.startsWith('kasus-'));
+const publishedCount = pages.filter((p) => p.status === 'published').length;
+const draftCount = pages.length - publishedCount;
+const isAdmin = canManageUsers(user);
+const isSystemAdmin = canManageSystem(user);
+const isEditor = canEditPages(user);
+const userRoleLabel = ROLE_LABELS[normalizeRole(user.role)];
+
+const homePage = pages.find((p) => p.slug === 'index');
+const testimonialsCount = homePage ? extractTestimonials(homePage.html_content).length : 0;
+const homeFaqsCount = homePage ? extractFaqs(homePage.html_content).length : 0;
+
 const maxDashViews = Math.max(1, ...analyticsReport.dailySeries.map((d) => d.pageviews));
 const activePixels = [
   plugins.tracking.ga4Id ? 'GA4' : '',
@@ -35,18 +57,11 @@ const activePixels = [
   plugins.tracking.googleAdsId ? 'Google Ads' : '',
   (site as { gtmId?: string }).gtmId ? 'GTM' : '',
 ].filter(Boolean);
-const mediaItems = listMediaAssets();
-const articles = pages.filter((p) => p.slug.startsWith('berita-'));
-const caseStudies = pages.filter((p) => p.slug.startsWith('kasus-'));
-const publishedCount = pages.filter((p) => p.status === 'published').length;
-const draftCount = pages.length - publishedCount;
-const dialect = getDialect();
-const isAdmin = canManageUsers(user);
-const isEditor = canEditPages(user);
 
-const homePage = pages.find((p) => p.slug === 'index');
-const testimonialsCount = homePage ? extractTestimonials(homePage.html_content).length : 0;
-const homeFaqsCount = homePage ? extractFaqs(homePage.html_content).length : 0;
+const newLeadsCount = Number(allLeadsCountRow?.baru || 0);
+const totalLeadsCount = Number(allLeadsCountRow?.total || 0);
+
+const recentVisiblePages = (isEditor ? pages : articles).slice(0, 6);
 
 const actionLabels: Record<string, string> = {
   login: 'Masuk ke Admin',
@@ -54,90 +69,216 @@ const actionLabels: Record<string, string> = {
   update_page: 'Memperbarui halaman',
   create_page: 'Membuat halaman baru',
   delete_page: 'Menghapus halaman',
-  create_article: 'Menerbitkan / membuat artikel',
-  update_article: 'Memperbarui artikel',
-  delete_article: 'Menghapus artikel',
+  create_article: 'Membuat artikel berita',
+  update_article: 'Memperbarui artikel berita',
+  delete_article: 'Menghapus artikel berita',
   restore_revision: 'Memulihkan revisi',
   update_settings: 'Memperbarui pengaturan',
+  update_plugins: 'Memperbarui plugin & pixel',
   update_faqs: 'Memperbarui FAQ',
   update_testimonials: 'Memperbarui testimoni',
-  upload_media: 'Mengunggah gambar',
-  delete_media: 'Menghapus gambar',
+  update_team: 'Memperbarui profil tim',
+  update_logos: 'Memperbarui logo mitra',
+  upload_media: 'Mengunggah media',
+  delete_media: 'Menghapus media',
   create_user: 'Menambah akun pengguna',
   update_user: 'Mengubah akun/role',
   delete_user: 'Menghapus akun',
   create_api_key: 'Membuat API Key',
-  trigger_publish: 'Publish Web',
+  trigger_publish: 'Tayangkan ke Web',
+};
+
+const leadStatusBadge: Record<string, { label: string; cls: string }> = {
+  baru: { label: 'Baru', cls: 'badge--dirty' },
+  dihubungi: { label: 'Dihubungi', cls: 'badge--draft' },
+  closing: { label: 'Closing', cls: 'badge--published' },
+  arsip: { label: 'Arsip', cls: 'badge--cat' },
 };
 ---
 <AdminLayout title="Beranda Admin" activeNav="dashboard" user={user}>
   <a slot="actions" href="/articles/new" class="btn btn--primary">+ Tambah Artikel Baru</a>
-  {isEditor && <a slot="actions" href="/checklist" class="btn">Checklist Data Contoh</a>}
+  {isEditor && <a slot="actions" href="/home-hero" class="btn">Edit Hero Beranda</a>}
 
-  <!-- WELCOME PANEL -->
-  <section class="wp-welcome" aria-label="Selamat Datang">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h2 style="margin:0 0 4px;font-size:19px;">Selamat datang di Panel Admin {site.fullName}</h2>
-        <p class="muted" style="margin:0;">Pilih apa yang ingin Anda ubah hari ini untuk website <strong>{site.domain}</strong>.</p>
-      </div>
-      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm">Lihat Website Asli ↗</a>
+  {plugins.maintenance.enabled && (
+    <div class="notice" style="background:#fcf0f1;border-color:#f0b8b8;color:#8a1c1d;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span><strong>Mode Perawatan Sedang Aktif!</strong> Pengunjung website utama melihat layar pemeliharaan.</span>
+      {isSystemAdmin && <a href="/plugins" class="btn btn--sm btn--danger">Matikan di Plugin →</a>}
     </div>
+  )}
 
-    <div class="wp-welcome__cols">
-      <div class="wp-welcome__col">
-        <h3>Kelola Isi Utama</h3>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          {isEditor && <a href="/home-hero" class="btn btn--primary btn--sm">Edit Hero &amp; Angka Beranda</a>}
-          <a href="/articles/new" class="btn btn--sm">+ Tulis Artikel</a>
-        </div>
-        <div class="muted">Atau ubah halaman lain di <a href="/pages">Semua Halaman</a> dan <a href="/services">Layanan HCM</a>.</div>
-      </div>
-
-      <div class="wp-welcome__col">
-        <h3>Elemen Khusus Website HCM</h3>
-        <ul class="wp-welcome__list">
-          {isEditor && <li><a href="/portfolio">Portofolio &amp; Angka Before/After ({caseStudies.length} kasus)</a></li>}
-          {isEditor && <li><a href="/structured">Testimoni ({testimonialsCount}), FAQ ({homeFaqsCount}), Tim &amp; Logo Mitra</a></li>}
-          {isEditor && <li><a href="/navigation">Ubah Menu Atas, CTA &amp; Footer</a></li>}
-          <li><a href="/media">Upload &amp; Ganti Foto / Video</a></li>
-        </ul>
-      </div>
-
-      <div class="wp-welcome__col">
-        <h3>Persiapan Tayang &amp; Akun</h3>
-        <ul class="wp-welcome__list">
-          {isEditor && <li><a href="/checklist">Cek Daftar Data Contoh (Dummy) yang Belum Diganti</a></li>}
-          {isAdmin && <li><a href="/users">Buat Akun Baru &amp; Atur Hak Akses ({usersList.length} akun)</a></li>}
-          {isAdmin && <li><a href="/settings">Ubah Nomor WhatsApp, Email, GTM &amp; Brand</a></li>}
-        </ul>
-      </div>
+  <!-- HERO GREETING BAR -->
+  <section class="dash-hero" aria-label="Ringkasan Selamat Datang">
+    <div>
+      <h2 class="dash-hero__title">Halo, {user.name} — Panel Pengelola {site.fullName}</h2>
+      <p class="dash-hero__sub">
+        Peran Anda: <strong>{userRoleLabel}</strong> · Website: <code>{site.domain}</code> ·{' '}
+        <strong>{publishedCount} halaman tayang</strong>{draftCount > 0 ? ` · ${draftCount} masih konsep` : ''}
+      </p>
+    </div>
+    <div class="dash-hero__btns">
+      {isEditor && <a href="/analytics" class="btn btn--sm">Lihat Analitik ({analyticsReport.summary.totalPageviews})</a>}
+      {isEditor && <a href="/checklist" class="btn btn--sm">Checklist Data Contoh</a>}
+      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm btn--primary">Buka Website ↗</a>
     </div>
   </section>
 
-  <!-- 2-COLUMN DASHBOARD WIDGETS -->
+  <!-- TOP EXECUTIVE KPI CARDS -->
+  {isEditor ? (
+    <section class="dash-kpis" aria-label="Statistik Utama">
+      <a href="/analytics" class="dash-kpi">
+        <div class="dash-kpi__top">
+          <span>Kunjungan Web (7 Hari)</span>
+          <span class="badge badge--cat">Trafik</span>
+        </div>
+        <div class="dash-kpi__val" style="color:var(--hcm-blue);">
+          {analyticsReport.summary.totalPageviews.toLocaleString('id-ID')}
+        </div>
+        <div class="dash-kpi__sub">
+          {analyticsReport.summary.uniqueVisitors.toLocaleString('id-ID')} pengunjung unik tercatat
+        </div>
+      </a>
+
+      <a href="/leads" class="dash-kpi">
+        <div class="dash-kpi__top">
+          <span>Pesan / Leads Masuk</span>
+          {newLeadsCount > 0 ? (
+            <span class="badge badge--dirty">{newLeadsCount} Baru</span>
+          ) : (
+            <span class="badge badge--published">Aman</span>
+          )}
+        </div>
+        <div class="dash-kpi__val" style={newLeadsCount > 0 ? 'color:var(--hcm-pink);' : ''}>
+          {totalLeadsCount.toLocaleString('id-ID')}
+        </div>
+        <div class="dash-kpi__sub">
+          {newLeadsCount > 0 ? `${newLeadsCount} menunggu di-follow up` : 'Semua formulir sudah ditindaklanjuti'}
+        </div>
+      </a>
+
+      <a href="/analytics" class="dash-kpi">
+        <div class="dash-kpi__top">
+          <span>Klik WhatsApp &amp; CTA</span>
+          <span class="badge badge--published">{analyticsReport.summary.conversionRate}% CVR</span>
+        </div>
+        <div class="dash-kpi__val" style="color:var(--success);">
+          {(analyticsReport.summary.waClicks + analyticsReport.summary.ctaClicks).toLocaleString('id-ID')}
+        </div>
+        <div class="dash-kpi__sub">
+          {analyticsReport.summary.waClicks} klik WA · {analyticsReport.summary.ctaClicks} tombol CTA
+        </div>
+      </a>
+
+      <a href="/pages" class="dash-kpi">
+        <div class="dash-kpi__top">
+          <span>Konten &amp; Halaman Web</span>
+          <span class="badge badge--published">{publishedCount} Tayang</span>
+        </div>
+        <div class="dash-kpi__val">{pages.length}</div>
+        <div class="dash-kpi__sub">
+          {articles.length} artikel · {caseStudies.length} studi kasus · {mediaItems.length} media
+        </div>
+      </a>
+    </section>
+  ) : (
+    <section class="dash-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));" aria-label="Statistik Penulis">
+      <a href="/articles" class="dash-kpi">
+        <div class="dash-kpi__top"><span>Total Artikel Berita</span></div>
+        <div class="dash-kpi__val" style="color:var(--hcm-blue);">{articles.length}</div>
+        <div class="dash-kpi__sub">{articles.length - articleDrafts} sudah tayang</div>
+      </a>
+      <a href="/articles" class="dash-kpi">
+        <div class="dash-kpi__top"><span>Masih Konsep (Draft)</span></div>
+        <div class="dash-kpi__val" style="color:var(--warn);">{articleDrafts}</div>
+        <div class="dash-kpi__sub">Siap dilanjutkan sebelum terbit</div>
+      </a>
+      <a href="/media" class="dash-kpi">
+        <div class="dash-kpi__top"><span>Foto &amp; Media Library</span></div>
+        <div class="dash-kpi__val">{mediaItems.length}</div>
+        <div class="dash-kpi__sub">Gambar siap pakai di artikel</div>
+      </a>
+    </section>
+  )}
+
+  <!-- 2-COLUMN DASHBOARD WORKSPACE -->
   <div class="wp-dash-grid">
     <!-- LEFT COLUMN -->
     <div>
-      <!-- RINGKASAN ISI WEBSITE -->
+      <!-- QUICK ACTION TILES -->
       <div class="postbox">
-        <div class="postbox__head"><h2>Ringkasan Isi Website</h2></div>
+        <div class="postbox__head">
+          <h2>Mau Mengubah Bagian Mana Hari Ini?</h2>
+          <span class="muted">Pilih pintasan cepat</span>
+        </div>
         <div class="postbox__body">
-          <div class="glance-grid">
-            <a href="/pages" class="glance-item"><span>Total Halaman</span><strong>{pages.length}</strong></a>
-            <a href="/articles" class="glance-item"><span>Artikel Berita</span><strong>{articles.length}</strong></a>
-            <a href="/portfolio" class="glance-item"><span>Studi Kasus</span><strong>{caseStudies.length}</strong></a>
-            <a href="/media" class="glance-item"><span>Foto &amp; Media</span><strong>{mediaItems.length}</strong></a>
-            <a href="/structured" class="glance-item"><span>Testimoni Klien</span><strong>{testimonialsCount}</strong></a>
-            {isAdmin && <a href="/users" class="glance-item"><span>Akun Pengguna</span><strong>{usersList.length}</strong></a>}
+          <div class="dash-actions">
+            <a href="/articles/new" class="dash-action">
+              <div class="dash-action__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </div>
+              <div>
+                <strong>Tulis Artikel Berita</strong>
+                <span>Buat tulisan blog/edukasi baru dengan editor visual</span>
+              </div>
+            </a>
+
+            <a href="/media" class="dash-action">
+              <div class="dash-action__icon" style="background:#fce8f3;color:var(--hcm-pink);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              </div>
+              <div>
+                <strong>Upload Foto &amp; Video</strong>
+                <span>Kelola aset gambar &amp; video ({mediaItems.length} file)</span>
+              </div>
+            </a>
+
+            {isEditor && (
+              <>
+                <a href="/home-hero" class="dash-action">
+                  <div class="dash-action__icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  </div>
+                  <div>
+                    <strong>Hero &amp; Statistik Beranda</strong>
+                    <span>Ubah judul utama, video showreel, &amp; angka klaim</span>
+                  </div>
+                </a>
+
+                <a href="/portfolio" class="dash-action">
+                  <div class="dash-action__icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                  </div>
+                  <div>
+                    <strong>Portofolio &amp; Before/After</strong>
+                    <span>Update {caseStudies.length} studi kasus &amp; metrik hasil klien</span>
+                  </div>
+                </a>
+
+                <a href="/structured" class="dash-action">
+                  <div class="dash-action__icon" style="background:#edfaef;color:var(--success);">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  </div>
+                  <div>
+                    <strong>Testimoni, FAQ &amp; Tim</strong>
+                    <span>{testimonialsCount} testimoni · {homeFaqsCount} FAQ beranda · profil tim</span>
+                  </div>
+                </a>
+
+                <a href="/navigation" class="dash-action">
+                  <div class="dash-action__icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+                  </div>
+                  <div>
+                    <strong>Menu Atas, CTA &amp; Footer</strong>
+                    <span>Atur link navigasi, ajakan akhir &amp; grup HAN</span>
+                  </div>
+                </a>
+              </>
+            )}
           </div>
-          <p class="muted" style="margin:12px 0 0;">
-            Status tayang: <strong>{publishedCount} sudah tayang</strong> · {draftCount} konsep (draft) · Alamat web: <code>{site.origin}</code>
-          </p>
         </div>
       </div>
 
-      <!-- RINGKASAN TRAFIK & PIXEL -->
+      <!-- TRAFFIC & PIXEL SUMMARY -->
       {isEditor && (
         <div class="postbox">
           <div class="postbox__head">
@@ -145,27 +286,15 @@ const actionLabels: Record<string, string> = {
             <a href="/analytics" class="muted">Laporan Lengkap →</a>
           </div>
           <div class="postbox__body">
-            <div class="glance-grid" style="grid-template-columns:repeat(3,1fr);">
-              <a href="/analytics" class="glance-item">
-                <span>Kunjungan</span>
-                <strong>{analyticsReport.summary.totalPageviews}</strong>
-              </a>
-              <a href="/analytics" class="glance-item">
-                <span>Klik WA &amp; CTA</span>
-                <strong style="color:var(--ok);">{analyticsReport.summary.waClicks + analyticsReport.summary.ctaClicks}</strong>
-              </a>
-              <a href="/analytics" class="glance-item">
-                <span>Konversi</span>
-                <strong style="color:var(--hcm-cobalt);">{analyticsReport.summary.conversionRate}%</strong>
-              </a>
-            </div>
-
-            <div style="display:flex;align-items:flex-end;gap:6px;height:54px;margin:14px 0 10px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;">
+            <div style="display:flex;align-items:flex-end;gap:8px;height:86px;padding:10px 10px 6px;background:var(--surface-subtle);border:1px solid var(--border-light);border-radius:6px;margin-bottom:12px;">
               {analyticsReport.dailySeries.map((d) => {
-                const h = Math.max(8, Math.round((d.pageviews / maxDashViews) * 100));
+                const h = Math.max(10, Math.round((d.pageviews / maxDashViews) * 100));
                 return (
-                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;" title={`${d.date}: ${d.pageviews} kunjungan`}>
-                    <div style={`width:100%;max-width:26px;height:${h}%;background:${d.pageviews > 0 ? 'var(--hcm-cobalt)' : '#dfe4ea'};border-radius:3px 3px 0 0;`}></div>
+                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;gap:4px;" title={`${d.date}: ${d.pageviews} kunjungan, ${d.conversions} konversi`}>
+                    <div style="width:100%;flex:1;display:flex;align-items:flex-end;justify-content:center;">
+                      <div style={`width:100%;max-width:28px;height:${h}%;background:${d.pageviews > 0 ? 'var(--hcm-blue)' : '#dfe4ea'};border-radius:3px 3px 0 0;transition:height .2s;`}></div>
+                    </div>
+                    <span class="muted" style="font-size:10px;line-height:1;">{d.date.slice(8)}/{d.date.slice(5, 7)}</span>
                   </div>
                 );
               })}
@@ -173,13 +302,11 @@ const actionLabels: Record<string, string> = {
 
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <span class="muted" style="font-size:12px;">Pixel aktif:</span>
+                <span class="muted" style="font-size:12px;">Pixel terpasang:</span>
                 {activePixels.length > 0 ? (
-                  activePixels.map((px) => (
-                    <span class="badge badge--published">{px}</span>
-                  ))
+                  activePixels.map((px) => <span class="badge badge--published">{px}</span>)
                 ) : (
-                  <span class="muted" style="font-size:12px;">Belum ada ID Pixel diisi</span>
+                  <span class="badge badge--draft">Belum ada ID Pixel diisi</span>
                 )}
               </div>
               <a href="/analytics" class="btn btn--sm btn--primary">Pantau &amp; Atur ID</a>
@@ -191,8 +318,8 @@ const actionLabels: Record<string, string> = {
       <!-- RECENTLY UPDATED PAGES -->
       <div class="postbox">
         <div class="postbox__head">
-          <h2>Halaman &amp; Artikel Terakhir Diubah</h2>
-          <a href="/pages" class="muted">Lihat semua →</a>
+          <h2>{isEditor ? 'Halaman & Artikel Terakhir Diubah' : 'Artikel Berita Terbaru'}</h2>
+          <a href={isEditor ? '/pages' : '/articles'} class="muted">Lihat semua →</a>
         </div>
         <div class="table-wrap">
           <table>
@@ -204,7 +331,7 @@ const actionLabels: Record<string, string> = {
               </tr>
             </thead>
             <tbody>
-              {pages.slice(0, 7).map((p) => {
+              {recentVisiblePages.map((p) => {
                 const isArt = p.slug.startsWith('berita-');
                 const isCase = p.slug.startsWith('kasus-');
                 const isSvc = p.slug.startsWith('layanan-') && p.slug !== 'layanan-web-konten';
@@ -213,7 +340,7 @@ const actionLabels: Record<string, string> = {
                   <tr>
                     <td>
                       <a href={editHref}><strong>{p.slug === 'index' ? '/ (Beranda)' : `/${p.slug}`}</strong></a>
-                      <div class="muted">{p.title.slice(0, 56)}{p.title.length > 56 ? '…' : ''}</div>
+                      <div class="muted">{p.title.slice(0, 54)}{p.title.length > 54 ? '…' : ''}</div>
                     </td>
                     <td>
                       <span class={`badge badge--${p.status}`}>
@@ -235,7 +362,101 @@ const actionLabels: Record<string, string> = {
 
     <!-- RIGHT COLUMN -->
     <div>
-      <!-- TULIS IDE ARTIKEL CEPAT -->
+      <!-- RECENT LEADS INBOX -->
+      {isEditor && (
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Pesan Klien Terbaru (Kotak Masuk)</h2>
+            <a href="/leads" class="muted">Kelola semua →</a>
+          </div>
+          {leadsList.length === 0 ? (
+            <div class="postbox__body">
+              <p class="muted" style="margin:0;">
+                Belum ada pesan masuk dari formulir kontak website. Semua calon klien yang mengisi formulir <strong>Bedah Brand / Kontak</strong> otomatis muncul di sini.
+              </p>
+            </div>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <tbody>
+                  {leadsList.map((ld) => {
+                    const st = leadStatusBadge[ld.status] || leadStatusBadge.baru;
+                    return (
+                      <tr>
+                        <td>
+                          <strong>{ld.name}</strong> {ld.brand && <span class="muted">· {ld.brand}</span>}
+                          <div class="muted" style="font-size:11.5px;">{ld.services || 'Konsultasi umum'}</div>
+                        </td>
+                        <td><span class={`badge ${st.cls}`}>{st.label}</span></td>
+                        <td class="muted" style="text-align:right;font-size:11.5px;white-space:nowrap;">
+                          {ld.created_at.slice(0, 10)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      <!-- SITE READINESS & CONFIGURATION -->
+      {isEditor && (
+        <div class="postbox">
+          <div class="postbox__head">
+            <h2>Kesiapan Website &amp; Integrasi</h2>
+            {isSystemAdmin && <a href="/settings" class="muted">Pengaturan →</a>}
+          </div>
+          <div class="postbox__body">
+            <div class="dash-ready">
+              <div class="dash-ready__item">
+                <div>
+                  <strong>Pelacakan Iklan &amp; Google Analytics</strong>
+                  <span>{activePixels.length > 0 ? `Aktif: ${activePixels.join(', ')}` : 'Belum ada ID GA4, Meta Pixel, atau TikTok Pixel'}</span>
+                </div>
+                <a href="/analytics" class={`btn btn--sm ${activePixels.length > 0 ? '' : 'btn--primary'}`}>
+                  {activePixels.length > 0 ? 'Pantau' : 'Hubungkan'}
+                </a>
+              </div>
+
+              <div class="dash-ready__item">
+                <div>
+                  <strong>Sinkronisasi Publish Website Utama</strong>
+                  <span>{webhook.buildWebhookUrl ? 'Webhook rebuild otomatis sudah terpasang' : 'Build webhook belum diatur'}</span>
+                </div>
+                {isSystemAdmin ? (
+                  <a href="/integrations" class="btn btn--sm">{webhook.buildWebhookUrl ? 'Ubah' : 'Atur'}</a>
+                ) : (
+                  <span class={`badge ${webhook.buildWebhookUrl ? 'badge--published' : 'badge--draft'}`}>
+                    {webhook.buildWebhookUrl ? 'Aktif' : 'Belum'}
+                  </span>
+                )}
+              </div>
+
+              <div class="dash-ready__item">
+                <div>
+                  <strong>Verifikasi Data Contoh (Dummy)</strong>
+                  <span>Pastikan angka klaim, testimoni &amp; kontak sudah data asli</span>
+                </div>
+                <a href="/checklist" class="btn btn--sm">Periksa</a>
+              </div>
+
+              {isAdmin && (
+                <div class="dash-ready__item">
+                  <div>
+                    <strong>Akun Tim &amp; Hak Akses</strong>
+                    <span>{usersList.length} akun terdaftar (Admin, Editor, Penulis)</span>
+                  </div>
+                  <a href="/users" class="btn btn--sm">Kelola</a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <!-- QUICK DRAFT ARTICLE -->
       <div class="postbox">
         <div class="postbox__head">
           <h2>Tulis Ide Artikel Cepat</h2>
@@ -249,7 +470,7 @@ const actionLabels: Record<string, string> = {
             </div>
             <div class="field">
               <label for="qd-body">Ringkasan / Catatan Awal Isi Artikel</label>
-              <textarea class="textarea" id="qd-body" rows="4" placeholder="Tulis poin utama yang ingin dibahas di artikel ini..."></textarea>
+              <textarea class="textarea" id="qd-body" rows="3" placeholder="Tulis poin utama yang ingin dibahas di artikel ini..."></textarea>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <button type="submit" class="btn btn--primary">Simpan sebagai Konsep</button>
@@ -262,12 +483,8 @@ const actionLabels: Record<string, string> = {
       <!-- RECENT ACTIVITY -->
       <div class="postbox">
         <div class="postbox__head">
-          <h2>Aktivitas Terbaru</h2>
-          {webhook.buildWebhookUrl ? (
-            <span class="badge badge--published">Webhook Aktif</span>
-          ) : (
-            <a href="/integrations" class="badge badge--draft">Webhook Belum Diatur</a>
-          )}
+          <h2>Aktivitas Tim Terbaru</h2>
+          <span class="muted">6 terakhir</span>
         </div>
         <div class="postbox__body">
           {logs.length === 0 ? (
@@ -297,19 +514,27 @@ const actionLabels: Record<string, string> = {
   </div>
 
   <script is:inline>
+    function escapeNoteHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     document.getElementById('quick-draft-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const title = document.getElementById('qd-title').value.trim();
       const note = document.getElementById('qd-body').value.trim();
       if (!title) return;
 
+      const safeNote = escapeNoteHtml(note || 'Lanjutkan menulis isi artikel di sini.');
       const res = await fetch('/api/admin/articles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
           excerpt: note || title,
-          bodyHtml: '<h2>Pendahuluan</h2><p>' + (note || 'Lanjutkan menulis isi artikel di sini.') + '</p>',
+          bodyHtml: '<h2>Pendahuluan</h2><p>' + safeNote + '</p>',
           status: 'draft',
         }),
       });

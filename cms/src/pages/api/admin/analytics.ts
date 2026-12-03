@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { canEditPages, getSessionUser } from '../../../lib/auth';
+import { canEditPages, canManageSystem, getSessionUser, verifySameOrigin } from '../../../lib/auth';
 import { fetchExternalInsights, queryAnalyticsReport, recordAnalyticsEvent } from '../../../lib/analytics';
 import { dbRun } from '../../../lib/db';
 import { getPluginsConfig } from '../../../lib/plugins';
@@ -23,11 +23,13 @@ export const GET: APIRoute = async ({ cookies, url }) => {
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canEditPages(user)) return jsonErr('Forbidden', 403);
 
   const body = (await request.json().catch(() => ({}))) as { action?: string };
 
   if (body.action === 'clear') {
+    if (!canManageSystem(user)) return jsonErr('Hanya Administrator yang dapat mereset data analitik.', 403);
     await dbRun('DELETE FROM analytics_events');
     return jsonOk({ ok: true });
   }

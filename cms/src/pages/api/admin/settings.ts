@@ -1,11 +1,12 @@
 import type { APIRoute } from 'astro';
 import { dbRun } from '../../../lib/db';
-import { canEditPages, canManageSystem, getSessionUser, logActivity } from '../../../lib/auth';
+import { canEditPages, canManageSystem, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
 export const PUT: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
 
   try {
     const body = (await request.json()) as {

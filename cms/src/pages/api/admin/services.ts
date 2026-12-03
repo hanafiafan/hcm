@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbAll, dbGet, dbRun } from '../../../lib/db';
-import { canEditPages, getSessionUser, logActivity } from '../../../lib/auth';
+import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { applyServicePageEdits, extractServicePage } from '../../../lib/services';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
@@ -17,6 +17,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 export const PUT: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canEditPages(user)) return jsonErr('Tidak memiliki izin mengedit layanan.', 403);
 
   try {

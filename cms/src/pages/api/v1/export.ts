@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { dbAll, dbGet } from '../../../lib/db';
 import { verifyApiKeyHeader } from '../../../lib/auth';
 import { getNavigationConfig } from '../../../lib/navigation';
-import { getPluginsConfig } from '../../../lib/plugins';
+import { getPublicPluginsConfig } from '../../../lib/plugins';
 import { corsPreflight, jsonOk } from '../../../lib/response';
 import { fillTokens, getSiteConfig } from '../../../lib/tokens';
 
@@ -14,7 +14,7 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   const site = await getSiteConfig();
   const navigation = await getNavigationConfig();
-  const plugins = await getPluginsConfig();
+  const plugins = await getPublicPluginsConfig();
   const orgRow = await dbGet<{ value_json: string }>('SELECT value_json FROM site_settings WHERE key = ?', ['organization']);
   const organization = orgRow
     ? JSON.parse(rawMode ? orgRow.value_json : fillTokens(orgRow.value_json, site))

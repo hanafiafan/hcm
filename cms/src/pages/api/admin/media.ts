@@ -1,11 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { APIRoute } from 'astro';
-import { getSessionUser, logActivity } from '../../../lib/auth';
+import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { getUploadsDir, listMediaAssets } from '../../../lib/media';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
 const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.svg', '.mp4', '.webm']);
+
+function sanitizeSvg(rawSvg: string): string {
+  return rawSvg
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript:/gi, 'blocked:');
+}
 
 export const GET: APIRoute = async ({ cookies }) => {
   const user = await getSessionUser(cookies);
@@ -16,6 +24,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
 
   try {
     const form = await request.formData();
@@ -42,7 +51,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const targetPath = path.join(uploadsDir, fileName);
 
     const arrBuf = await file.arrayBuffer();
-    fs.writeFileSync(targetPath, Buffer.from(arrBuf));
+    if (ext === '.svg') {
+      const cleaned = sanitizeSvg(Buffer.from(arrBuf).toString('utf8'));
+      fs.writeFileSync(targetPath, cleaned, 'utf8');
+    } else {
+      fs.writeFileSync(targetPath, Buffer.from(arrBuf));
+    }
     await logActivity(user.email, 'upload_media', fileName, `${Math.round(file.size / 1024)} KB`);
 
     return jsonOk({
@@ -63,6 +77,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 export const DELETE: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Hanya Editor/Administrator yang dapat menghapus media.', 403);
 
   const body = (await request.json()) as { name?: string };
   const name = (body.name || '').replace(/\.\./g, '').replace(/^\/+/, '');

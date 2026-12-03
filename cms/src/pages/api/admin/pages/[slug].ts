@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbAll, dbGet, dbRun } from '../../../../lib/db';
-import { getSessionUser, logActivity } from '../../../../lib/auth';
+import { canEditPages, getSessionUser, logActivity, verifySameOrigin } from '../../../../lib/auth';
 import {
   appendProseBlock,
   applyVisualEdits,
@@ -46,6 +46,8 @@ export const GET: APIRoute = async ({ params, cookies }) => {
 export const PUT: APIRoute = async ({ params, request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Hanya Editor/Administrator yang dapat mengubah halaman.', 403);
 
   const slug = params.slug || 'index';
   const existing = await dbGet<{
@@ -167,9 +169,11 @@ export const PUT: APIRoute = async ({ params, request, cookies }) => {
   }
 };
 
-export const DELETE: APIRoute = async ({ params, cookies }) => {
+export const DELETE: APIRoute = async ({ params, request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
+  if (!canEditPages(user)) return jsonErr('Hanya Editor/Administrator yang dapat menghapus halaman.', 403);
 
   const slug = params.slug || '';
   if (!slug || slug === 'index' || slug === '404') {

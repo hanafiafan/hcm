@@ -14,12 +14,14 @@ export const GET: APIRoute = async ({ params }) => {
   }
 
   const buf = fs.readFileSync(fullPath);
-  return new Response(buf, {
-    status: 200,
-    headers: {
-      'Content-Type': getMimeType(fullPath),
-      'Cache-Control': 'public, max-age=31536000',
-      'Access-Control-Allow-Origin': '*',
-    },
-  });
+  const headers: Record<string, string> = {
+    'Content-Type': getMimeType(fullPath),
+    'Cache-Control': 'public, max-age=31536000',
+    'Access-Control-Allow-Origin': '*',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (fullPath.toLowerCase().endsWith('.svg')) {
+    headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
+  }
+  return new Response(buf, { status: 200, headers });
 };

@@ -93,3 +93,18 @@ export async function getPluginsConfig(): Promise<PluginsConfig> {
     return DEFAULT_PLUGINS;
   }
 }
+
+/** Public-safe plugin config for unauthenticated /api/v1/* endpoints (strips API secrets & tokens). */
+export async function getPublicPluginsConfig(): Promise<PluginsConfig> {
+  const full = await getPluginsConfig();
+  return {
+    ...full,
+    tracking: {
+      ...full.tracking,
+      ga4PropertyId: '',
+      ga4ServiceAccountJson: '',
+      metaAccessToken: '',
+      tiktokAccessToken: '',
+    },
+  };
+}

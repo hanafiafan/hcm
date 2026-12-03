@@ -1,10 +1,14 @@
 import type { APIRoute } from 'astro';
 import { dbGet } from '../../../lib/db';
-import { createSession, logActivity, setSessionCookie, verifyPassword } from '../../../lib/auth';
+import { checkRateLimit, createSession, getClientIp, logActivity, setSessionCookie, verifyPassword } from '../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
 export const POST: APIRoute = async ({ request, cookies, url }) => {
   try {
+    const ip = getClientIp(request);
+    if (!checkRateLimit('login', ip, 12, 300_000)) {
+      return jsonErr('Terlalu banyak percobaan login. Silakan tunggu 5 menit.', 429);
+    }
     const body = (await request.json()) as { email?: string; password?: string };
     const email = (body.email || '').trim().toLowerCase();
     const password = body.password || '';

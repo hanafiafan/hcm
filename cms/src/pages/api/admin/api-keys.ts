@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 import type { APIRoute } from 'astro';
 import { dbRun } from '../../../lib/db';
-import { canManageSystem, getSessionUser, hashApiKey, logActivity } from '../../../lib/auth';
+import { canManageSystem, getSessionUser, hashApiKey, logActivity, verifySameOrigin } from '../../../lib/auth';
 import { jsonErr, jsonOk } from '../../../lib/response';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageSystem(user)) return jsonErr('Hanya Administrator yang dapat membuat API Key.', 403);
 
   const body = (await request.json()) as { name?: string };
@@ -29,6 +30,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 export const DELETE: APIRoute = async ({ request, cookies }) => {
   const user = await getSessionUser(cookies);
   if (!user) return jsonErr('Unauthorized', 401);
+  if (!verifySameOrigin(request)) return jsonErr('Origin tidak valid.', 403);
   if (!canManageSystem(user)) return jsonErr('Hanya Administrator yang dapat menghapus API Key.', 403);
 
   const body = (await request.json()) as { id?: string };

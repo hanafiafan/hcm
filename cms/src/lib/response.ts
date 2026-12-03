@@ -4,7 +4,7 @@ export function jsonOk(data: unknown, status = 200, cors = false): Response {
   };
   if (cors) {
     headers['Access-Control-Allow-Origin'] = '*';
-    headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-API-Key';
   }
   return new Response(JSON.stringify(data), { status, headers });

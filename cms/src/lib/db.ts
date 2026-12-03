@@ -82,6 +82,38 @@ export async function dbRun(sql: string, params: unknown[] = []): Promise<void> 
   db.prepare(sql).run(...(params as never[]));
 }
 
+export async function withTransaction<T>(fn: (run: (sql: string, params?: unknown[]) => Promise<void>) => Promise<T>): Promise<T> {
+  await ensureDb();
+  if (getDialect() === 'postgres') {
+    const client = await getPgPool().connect();
+    try {
+      await client.query('BEGIN');
+      const res = await fn(async (sql, params = []) => {
+        await client.query(toPgPlaceholders(sql), params);
+      });
+      await client.query('COMMIT');
+      return res;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  const db = await getSqlite();
+  db.exec('BEGIN');
+  try {
+    const res = await fn(async (sql, params = []) => {
+      db.prepare(sql).run(...(params as never[]));
+    });
+    db.exec('COMMIT');
+    return res;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
 async function createSchema(): Promise<void> {
   if (getDialect() === 'postgres') {
     const pool = getPgPool();
