@@ -145,6 +145,12 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
       </p>
     </div>
     <div class="dash-hero__btns">
+      <button type="button" id="btn-start-tour" class="btn btn--sm btn--pink" style="border-radius:99px;" onclick="window.startCmsTour?.(0)">
+        ▶ Mulai Tur Panduan
+      </button>
+      <a href="/guide" class="btn btn--sm" style="border-radius:99px;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.28);color:#fff;">
+        Panduan Lengkap
+      </a>
       {isEditor && (
         <a href="/analytics" class="btn btn--sm" style="border-radius:99px;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.28);color:#fff;">
           Analitik ({analyticsReport.summary.totalPageviews})
@@ -155,7 +161,7 @@ const leadStatusBadge: Record<string, { label: string; cls: string }> = {
           Checklist Data Contoh
         </a>
       )}
-      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm btn--pink" style="border-radius:99px;">
+      <a href={site.origin} target="_blank" rel="noopener" class="btn btn--sm" style="border-radius:99px;background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.38);color:#fff;font-weight:700;">
         Buka Website ↗
       </a>
     </div>

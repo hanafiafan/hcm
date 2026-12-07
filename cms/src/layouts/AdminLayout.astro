@@ -16,6 +16,7 @@ interface Props {
   activeNav:
     | 'dashboard'
     | 'checklist'
+    | 'guide'
     | 'leads'
     | 'analytics'
     | 'plugins'
@@ -51,6 +52,8 @@ const isSystemAdmin = canManageSystem(user);
 
 const quickItems: Array<{ label: string; sub: string; href: string; tag: string }> = [
   { label: 'Beranda Admin', sub: 'Ringkasan & KPI website', href: '/', tag: 'Menu' },
+  { label: 'Panduan Pengoperasian CMS', sub: 'Penjelasan lengkap setiap menu & fitur', href: '/guide', tag: 'Panduan' },
+  { label: 'Mulai Tur Panduan Interaktif', sub: 'Tur langkah demi langkah langsung di layar', href: '/?tour=1', tag: 'Tur' },
   { label: 'Tambah Artikel Baru', sub: 'Tulis berita/blog baru', href: '/articles/new', tag: 'Aksi' },
   { label: 'Artikel / Berita', sub: `${totalArticles} artikel terdaftar`, href: '/articles', tag: 'Menu' },
   { label: 'Media Library', sub: 'Upload & salin link gambar/video', href: '/media', tag: 'Menu' },
@@ -91,6 +94,9 @@ for (const pg of allPages) {
     tag: isArt ? 'Artikel' : isCase ? 'Kasus' : isSvc ? 'Layanan' : 'Halaman',
   });
 }
+const firstSvcPg = allPages.find((p) => p.slug.startsWith('layanan-') && p.slug !== 'layanan-web-konten');
+const firstSvcHref = firstSvcPg ? `/services/${firstSvcPg.slug}` : '/services';
+const firstPageHref = allPages.some((p) => p.slug === 'index') ? '/pages/index' : '/pages';
 
 const fontFaces = [
   ['Cabinet Grotesk', 'CabinetGrotesk-400', 400],
@@ -153,6 +159,9 @@ const fontFaces = [
           Tayangkan ke Web
         </button>
       )}
+      <a href="/guide" class="wp-bar-link" title="Panduan Pengoperasian & Tur Interaktif CMS">
+        <span>? Panduan</span>
+      </a>
       <button type="button" id="btn-open-profile" class="wp-bar-user" title="Profil & Ubah Password Saya">
         <span>Halo, <strong>{user.name}</strong></span>
         <span class="wp-role-tag">{roleLabel}</span>
@@ -175,6 +184,10 @@ const fontFaces = [
             <span>Checklist Data Asli</span>
           </a>
         )}
+        <a class={`wp-menu__item ${activeNav === 'guide' ? 'is-active' : ''}`} href="/guide">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Panduan &amp; Tur</span>
+        </a>
 
         <div class="wp-menu__sep"></div>
 
@@ -577,6 +590,1091 @@ const fontFaces = [
         btn.textContent = old;
       }
     });
+  </script>
+
+  <!-- Interactive Guided Tour Overlay -->
+  <div id="tour-backdrop" class="tour-backdrop" aria-hidden="true"></div>
+  <div id="tour-spotlight" class="tour-spotlight" aria-hidden="true"></div>
+  <div id="tour-card" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-card__top">
+      <span id="tour-kicker" class="tour-card__kicker">Tur Panduan</span>
+      <span id="tour-step" class="tour-card__step">1 / 1</span>
+    </div>
+    <h3 id="tour-title" class="tour-card__title"></h3>
+    <p id="tour-desc" class="tour-card__desc"></p>
+    <div id="tour-parts-wrap" class="tour-card__parts" style="display:none;">
+      <div class="tour-card__parts-title">Bagian &amp; Tab di Dalam Menu Ini:</div>
+      <ul id="tour-parts-list" class="tour-card__parts-list"></ul>
+    </div>
+    <div id="tour-tip" class="tour-card__tip"></div>
+    <div class="tour-card__foot">
+      <button type="button" id="tour-close" class="btn btn--sm">Akhiri Tur</button>
+      <button type="button" id="tour-skip-menu" class="btn btn--sm" style="display:none;" title="Langsung buka menu utama berikutnya">Menu Lain ⏭</button>
+      <div class="tour-card__nav">
+        <button type="button" id="tour-prev" class="btn btn--sm">← Sebelumnya</button>
+        <button type="button" id="tour-next" class="btn btn--sm btn--primary">Lanjut →</button>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ isEditor, isAdmin, isSystemAdmin, firstSvcHref, firstPageHref }}>
+    (function () {
+      const TOUR_KEY = 'hcm_cms_tour_v1';
+      const RAW_STEPS = [
+        {
+          minRole: 'all',
+          page: null,
+          selector: null,
+          kicker: 'Selamat Datang · Tur Lengkap',
+          title: 'Tur Menyeluruh Semua Menu & Bagian CMS',
+          desc: 'Tur ini membimbing Anda secara otomatis membuka setiap menu CMS satu per satu, termasuk membuka tab & halaman editor di dalamnya, sehingga Anda benar-benar memahami fungsi tiap tombol.',
+          parts: [
+            { name: 'Otomatis Pindah Menu', desc: 'Setiap Anda menekan "Buka Menu Berikutnya →" di akhir suatu menu, CMS otomatis membuka halaman menu berikutnya.' },
+            { name: 'Penjelasan Tiap Bagian & Tab', desc: 'Semua tab, kotak input, editor artikel/halaman, hingga pengaturan pixel ikut dibuka & disorot langsung.' },
+            { name: 'Kontrol Bebas Kapan Saja', desc: 'Klik "Menu Lain ⏭" bila ingin melompat ke menu utama berikutnya, atau "Akhiri Tur" untuk berhenti.' },
+          ],
+          tip: 'Klik "Buka Menu Berikutnya →" atau "Lanjut →" untuk mulai meninjau Beranda Admin.',
+        },
+        {
+          minRole: 'all',
+          page: '/',
+          selector: '.wp-menu__item[href="/"]',
+          kicker: 'Menu 1 · Beranda Admin',
+          title: 'Beranda Admin (Pusat Kendali Harian)',
+          desc: 'Saat masuk ke CMS, ini adalah halaman utama yang menyajikan kondisi terkini website, trafik, pesan calon klien, serta pintasan kerja harian.',
+          parts: [
+            { name: 'Banner Hero & Jam WIB', desc: 'Berisi tombol "Mulai Tur Panduan", "Panduan Lengkap", "Analitik", "Checklist Data Contoh", & "Buka Website".' },
+            { name: '4 Kartu KPI Utama', desc: 'Statistik cepat Trafik, Leads Masuk, Konversi WA, & total Konten Web.' },
+            { name: 'Kotak Pintasan & Ide Cepat', desc: 'Tombol ubah bagian utama web, Tulis Ide Artikel Cepat (Draft), & Aktivitas Tim.' },
+          ],
+          tip: 'Klik Beranda Admin di menu samping kiri kapan saja untuk kembali ke layar utama ini.',
+        },
+        {
+          minRole: 'all',
+          page: '/',
+          selector: '.dash-hero',
+          kicker: 'Di Dalam Beranda Admin',
+          title: 'Banner Sambutan & Tombol Cepat Atas',
+          desc: 'Bagian paling atas Beranda yang memberi informasi waktu WIB terbaru, ringkasan status web, serta tombol cepat untuk membuka panduan atau mengecek situs live.',
+          parts: [
+            { name: '▶ Mulai Tur Panduan', desc: 'Memulai ulang tur menyeluruh ini kapan saja dari awal.' },
+            { name: 'Panduan Lengkap', desc: 'Membuka buku dokumentasi /guide dengan kolom pencarian cepat.' },
+            { name: 'Buka Website ↗', desc: 'Membuka website utama di tab browser baru untuk mengecek tampilan publik.' },
+          ],
+          tip: 'Tombol Analitik & Checklist di banner ini bisa langsung diklik untuk melihat laporan lengkap.',
+        },
+        {
+          minRole: 'all',
+          page: '/',
+          selector: '.dash-kpis',
+          kicker: 'Di Dalam Beranda Admin',
+          title: 'Kartu Angka Kinerja (KPI Cards)',
+          desc: 'Setiap kartu angka di baris ini dapat diklik langsung untuk masuk ke laporan atau menu terkait tanpa perlu mencari di sidebar.',
+          parts: [
+            { name: 'Trafik & Konversi WA', desc: 'Memantau total kunjungan 7 hari terakhir serta jumlah klik tombol WhatsApp/CTA.' },
+            { name: 'Leads Masuk', desc: 'Menandai berapa banyak pesan calon klien baru yang menunggu tindak lanjut.' },
+            { name: 'Konten Web / Artikel', desc: 'Menampilkan total halaman & artikel yang berstatus Tayang vs Konsep (Draft).' },
+          ],
+          tip: 'Kartu statistik menyesuaikan otomatis dengan role akun Anda (Admin/Editor vs Penulis).',
+        },
+        {
+          minRole: 'editor',
+          page: '/',
+          selector: '.dash-actions',
+          kicker: 'Di Dalam Beranda Admin',
+          title: 'Pintasan "Mau Mengubah Bagian Mana Hari Ini?"',
+          desc: 'Kumpulan tombol pintas ke bagian website yang paling sering diperbarui tim konten agar Anda tidak perlu mencari-cari lokasi menunya.',
+          parts: [
+            { name: 'Tulis Artikel & Layanan', desc: 'Langsung membuka form tambah artikel baru atau edit 5 lini layanan HCM.' },
+            { name: 'Portofolio, Hero & FAQ/Testimoni', desc: 'Jalan pintas menuju studi kasus, judul atas beranda, dan kartu testimoni/FAQ.' },
+            { name: 'Menu Header & Footer', desc: 'Menuju pengaturan menu atas website, CTA penutup, & footer.' },
+          ],
+          tip: 'Di sisi kanan juga tersedia kotak Kesiapan Website, Grafik 7 Hari, & Prospek Terbaru.',
+        },
+        {
+          minRole: 'all',
+          page: '/',
+          selector: '#quick-draft-form',
+          kicker: 'Di Dalam Beranda Admin',
+          title: 'Tulis Ide Artikel Cepat (Draft Kilat)',
+          desc: 'Jika Anda mendadak punya ide topik artikel atau edukasi bisnis, cukup ketik judul & catatan poinnya di sini lalu simpan sebagai Konsep (Draft).',
+          parts: [
+            { name: 'Judul Artikel Baru', desc: 'Judul sementara yang langsung menjadi slug konsep artikel.' },
+            { name: 'Catatan Awal Isi Artikel', desc: 'Otomatis dimasukkan sebagai paragraf awal di Editor Artikel.' },
+            { name: 'Simpan sebagai Konsep', desc: 'Menyimpan ke menu Artikel sebagai Draft tanpa langsung menayangkannya ke publik.' },
+          ],
+          tip: 'Klik "Buka Editor Lengkap →" jika ingin langsung menulis menggunakan format visual lengkap.',
+        },
+        {
+          minRole: 'editor',
+          page: '/checklist',
+          selector: '.wp-menu__item[href="/checklist"]',
+          kicker: 'Menu 2 · Checklist Data Asli',
+          title: 'Checklist Data Asli (Sebelum Kampanye/Iklan)',
+          desc: 'CMS otomatis mengecek bagian mana saja di website yang masih memakai teks/foto contoh (dummy) agar tidak ada data contoh yang terlewat saat go-live.',
+          parts: [
+            { name: 'Progress Bar Kesiapan', desc: 'Menghitung persentase bagian wajib yang sudah memakai data resmi perusahaan.' },
+            { name: 'Tabel Pemeriksaan Konten', desc: 'Daftar status per bagian ("Sudah Siap" vs "Masih Contoh") lengkap dengan tombol editnya.' },
+            { name: 'Bagian 7: ID GTM', desc: 'Kolom khusus memasang ID Google Tag Manager (GTM-XXXXXXX).' },
+          ],
+          tip: 'Klik Lanjut untuk melihat isi tabel pemeriksaan di dalam halaman Checklist Data Asli ini.',
+        },
+        {
+          minRole: 'editor',
+          page: '/checklist',
+          selector: '.wp-body .table-wrap',
+          kicker: 'Di Dalam Checklist Data Asli',
+          title: 'Daftar Pengecekan & ID GTM',
+          desc: 'Cukup ikuti baris yang masih bertanda kuning "Masih Contoh" lalu klik tombol biru di sebelah kanannya untuk langsung mengganti data dummy tersebut.',
+          parts: [
+            { name: 'Logo Mitra, Tim, & Testimoni', desc: 'Memastikan foto, nama anggota tim, logo brand klien, dan ulasan sudah menggunakan aset asli.' },
+            { name: 'Kontak, Media & Artikel', desc: 'Memastikan WA/email resmi, foto showreel, dan artikel edukasi siap tayang.' },
+            { name: 'GTM ID (#chk-gtm)', desc: 'Tempel kode GTM-XXXXXXX di kotak paling bawah lalu klik "Simpan GTM ID".' },
+          ],
+          tip: 'Ketika semua poin selesai, bar kesiapan di atas akan menunjukkan 100%.',
+        },
+        {
+          minRole: 'all',
+          page: '/guide',
+          selector: '.wp-menu__item[href="/guide"]',
+          kicker: 'Menu 3 · Panduan & Tur',
+          title: 'Pusat Panduan Pengoperasian Website & CMS',
+          desc: 'Menu ini berfungsi sebagai buku saku digital bagi siapa saja di tim yang ingin belajar alur kerja CMS maupun mencari fungsi bagian tertentu.',
+          parts: [
+            { name: 'Alur Kerja Harian (4 Langkah)', desc: 'Panduan aman: Pilih Menu → Edit & Simpan Draft → Cek Pratinjau ↗ → Tayangkan ke Web.' },
+            { name: 'Pintasan Keyboard & Hak Akses', desc: 'Penjelasan Ctrl+K, Ctrl+S, arti Draft vs Tayang, dan batasan Admin/Editor/Penulis.' },
+            { name: 'Direktori 16 Menu + Detail Bagian', desc: 'Semua kartu penjelasan menu yang bisa dicari lewat kotak pencarian.' },
+          ],
+          tip: 'Anda dapat mengakses halaman ini kapan saja lewat "? Panduan" di topbar atas.',
+        },
+        {
+          minRole: 'all',
+          page: '/guide',
+          selector: '#guide-search',
+          kicker: 'Di Dalam Panduan & Tur',
+          title: 'Pencarian & Filter Kategori Panduan',
+          desc: 'Ketik kata kunci seperti "Before After", "SEO", "Promo Bar", atau "Backup" di kotak pencarian ini untuk langsung menemukan menu dan langkah penggunaannya.',
+          parts: [
+            { name: 'Tab Kategori', desc: 'Saring kartu panduan berdasarkan kelompok Utama, Konten & Media, Tampilan, Analitik, atau Sistem.' },
+            { name: 'Rincian Bagian Tiap Kartu', desc: 'Setiap kartu memuat daftar sub-bagian, langkah penggunaan berurutan, dan tips praktis.' },
+          ],
+          tip: 'Berikutnya tur akan otomatis membuka pengelolaan konten utama, dimulai dari Artikel / Berita.',
+        },
+        {
+          minRole: 'all',
+          page: '/articles',
+          selector: '.wp-menu__item[href="/articles"]',
+          kicker: 'Menu 4 · Artikel / Berita',
+          title: 'Kelola Artikel Berita & Edukasi (/berita)',
+          desc: 'Tempat seluruh tulisan blog/insights dikelola. Anda bisa memfilter tulisan yang sudah tayang maupun konsep (Draft) sebelum dipublikasikan.',
+          parts: [
+            { name: 'Filter Status (#art-tabs)', desc: 'Pisahkan tampilan Semua Artikel, Sudah Tayang, atau Masih Konsep (Draft).' },
+            { name: 'Pencarian & Tabel Artikel', desc: 'Cari judul/kategori artikel, lihat status & tanggal, buka Pratinjau ↗, atau edit tulisan.' },
+            { name: '+ Tambah Artikel Baru', desc: 'Membuka editor visual lengkap seperti WordPress.' },
+          ],
+          tip: 'Klik Lanjut untuk menyorot filter & tabel artikel, lalu membuka halaman Editor Artikel.',
+        },
+        {
+          minRole: 'all',
+          page: '/articles',
+          selector: '#art-tabs',
+          kicker: 'Di Dalam Artikel / Berita',
+          title: 'Filter Status Tayang/Draft & Pencarian Artikel',
+          desc: 'Gunakan tab status dan kolom pencarian untuk melacak artikel yang masih berupa Konsep (Draft) agar mudah dilanjutkan oleh penulis atau editor.',
+          parts: [
+            { name: 'Tab Konsep (Draft)', desc: 'Berisi tulisan yang belum muncul di website publik halaman /berita.' },
+            { name: 'Pratinjau ↗', desc: 'Membuka hasil jadi artikel di layar penuh meskipun statusnya masih Draft.' },
+          ],
+          tip: 'Klik "Buka Menu Berikutnya →" agar tur membuka halaman + Tambah Artikel.',
+        },
+        {
+          minRole: 'all',
+          page: '/articles/new',
+          selector: '#art-title',
+          kicker: 'Di Dalam Editor Artikel',
+          title: 'Judul Artikel, URL Slug & Editor Visual',
+          desc: 'Di bagian atas dan tengah Editor Artikel, Anda menuliskan judul menarik serta isi tulisan lengkap dengan format heading agar mudah dibaca pengunjung & SEO Google.',
+          parts: [
+            { name: 'Judul & Permalink Slug (#art-slug)', desc: 'Slug URL (/berita/...) terisi otomatis dari judul dan tetap bisa dirapikan manual.' },
+            { name: 'Toolbar Visual (#art-toolbar)', desc: 'Tombol H2/H3 (membuat Daftar Isi otomatis di web), Bold/Italic, List, Kutipan, Sisip Gambar, & Kotak CTA WA.' },
+            { name: 'Penghitung Kata & Waktu Baca', desc: 'Menghitung jumlah kata dan estimasi menit baca secara real-time saat mengetik.' },
+          ],
+          tip: 'Tekan Ctrl+S kapan saja saat menulis untuk menyimpan pekerjaan Anda.',
+        },
+        {
+          minRole: 'all',
+          page: '/articles/new',
+          selector: '#art-status',
+          kicker: 'Di Dalam Editor Artikel',
+          title: 'Panel Kanan: Status Terbit, Kategori & Sampul',
+          desc: 'Kolom kanan Editor Artikel mengatur apakah tulisan hanya disimpan sebagai Konsep (Draft) atau langsung Tayang, berikut kategori dan gambar sampulnya.',
+          parts: [
+            { name: 'Simpan Draft vs Tayangkan', desc: 'Gunakan "Simpan Draft" bila masih butuh review; pilih "Tayang" bila sudah siap terbit di /berita.' },
+            { name: 'Tanggal & Kategori Berita (#art-cat)', desc: 'Menentukan label topik serta urutan tampil di halaman Insights.' },
+            { name: 'Gambar Sampul (#art-cover)', desc: 'Pilih foto dari Media Library atau unggah langsung tanpa keluar dari halaman editor.' },
+          ],
+          tip: 'Ringkasan singkat (Excerpt) di bawah editor isi otomatis tampil di kartu /berita dan cuplikan Google.',
+        },
+        {
+          minRole: 'editor',
+          page: '/portfolio',
+          selector: '.wp-menu__item[href="/portfolio"]',
+          kicker: 'Menu 5 · Portofolio / Kasus',
+          title: 'Studi Kasus Klien & Angka Before/After',
+          desc: 'Menu khusus untuk menampilkan proyek klien sukses lengkap dengan tantangan, solusi, hasil kampanye, serta perbandingan angka sebelum & sesudah bekerja sama dengan HCM.',
+          parts: [
+            { name: 'Tab 1: Daftar Studi Kasus', desc: 'Kelola seluruh halaman studi kasus klien (/portofolio/...), termasuk status Tayang/Draft.' },
+            { name: 'Tab 2: Angka Sebelum & Sesudah', desc: 'Editor khusus kartu metrik Before vs After di halaman induk /portofolio.' },
+            { name: 'Editor Studi Kasus', desc: 'Form terstruktur Info Utama, Kartu Fakta, Cerita 01-03, Galeri, & Foto Hero/Tengah.' },
+          ],
+          tip: 'Klik Lanjut untuk meninjau isi Tab 1 dan Tab 2 secara bergantian.',
+        },
+        {
+          minRole: 'editor',
+          page: '/portfolio',
+          tab: 'cases',
+          selector: '#cs-table',
+          kicker: 'Di Dalam Portofolio · Tab 1',
+          title: 'Tab 1: Daftar Studi Kasus Klien',
+          desc: 'Semua studi kasus ditampilkan di tabel ini dengan filter status Tayang / Konsep (Draft) dan kolom pencarian berdasarkan nama klien atau kategori.',
+          parts: [
+            { name: 'Filter & Pencarian (#cs-search)', desc: 'Saring kasus yang masih Draft maupun yang sudah Tayang di web.' },
+            { name: 'Aksi Edit & Pratinjau ↗', desc: 'Klik judul kasus untuk mengubah isi cerita/foto atau buka Pratinjau sebelum ditayangkan.' },
+          ],
+          tip: 'Hanya kasus berstatus "Tayang" yang akan ditampilkan di grid publik /portofolio.',
+        },
+        {
+          minRole: 'editor',
+          page: '/portfolio',
+          tab: 'ba',
+          selector: '#ba-root',
+          kicker: 'Di Dalam Portofolio · Tab 2',
+          title: 'Tab 2: Angka Sebelum & Sesudah (Before/After)',
+          desc: 'Tab ini otomatis terbuka agar Anda bisa mengubah angka pencapaian (seperti kenaikan omset, ROAS, atau followers) pada kartu perbandingan di /portofolio.',
+          parts: [
+            { name: 'Judul Metrik & Angka Before/After', desc: 'Ubah label metrik, angka kondisi awal, dan angka sesudah optimasi HCM.' },
+            { name: 'Simpan Perubahan Before/After', desc: 'Klik tombol simpan di atas tab ini setelah mengubah angka.' },
+          ],
+          tip: 'Berikutnya tur akan membuka halaman Editor Studi Kasus Baru untuk melihat bagian form di dalamnya.',
+        },
+        {
+          minRole: 'editor',
+          page: '/portfolio/new',
+          selector: '#cs-title',
+          kicker: 'Di Dalam Editor Studi Kasus',
+          title: 'Form Fakta Klien, Cerita 01–03 & Galeri Kasus',
+          desc: 'Menulis studi kasus sangat rapi karena form sudah terbagi sesuai desain halaman /portofolio: Anda tinggal mengisi kolomnya saja.',
+          parts: [
+            { name: 'Info Utama & Kartu Fakta', desc: 'Isi Judul Kasus, Subjudul, Nama Klien (#cs-client), Industri, Layanan, & Platform.' },
+            { name: 'Cerita 01 Tantangan · 02 Solusi · 03 Hasil', desc: 'Tiga kolom narasi terpisah agar struktur studi kasus mudah dibaca calon klien.' },
+            { name: 'Galeri Visual, Foto Hero & Tengah', desc: 'Tambahkan gambar bukti karya serta simpan sebagai Draft atau Tayangkan.' },
+          ],
+          tip: 'Gunakan foto berukuran seragam dan ringan (WebP/JPG) agar galeri tampil tajam.',
+        },
+        {
+          minRole: 'editor',
+          page: '/services',
+          selector: '.wp-menu__item[href="/services"]',
+          kicker: 'Menu 6 · Layanan HCM',
+          title: '5 Lini Layanan Utama Han Creative',
+          desc: 'Pusat pengelolaan 5 layanan inti perusahaan beserta sub-layanan, video showreel layanan, dan target hasil yang dijanjikan kepada klien.',
+          parts: [
+            { name: 'Tabel 5 Lini Layanan', desc: 'Marketplace & Ads, Creative Visual, Website, Konten, serta KOL & Live dengan status Tayang/Draft.' },
+            { name: 'Editor Tiap Layanan', desc: 'Klik nama layanan untuk mengubah video hero (.mp4), daftar sub-layanan, & target hasil.' },
+          ],
+          tip: 'Klik tombol lanjut untuk langsung membuka halaman editor salah satu layanan.',
+        },
+        {
+          minRole: 'editor',
+          page: firstSvcHref,
+          selector: '#svc-title',
+          kicker: 'Di Dalam Editor Layanan',
+          title: 'Bagian Atas Layanan, Video Hero & Opsi Sync Logo',
+          desc: 'Di bagian atas editor layanan, Anda mengatur judul utama halaman layanan, deskripsi pembuka, paragraf penawaran, serta video hero berformat .mp4/.webm.',
+          parts: [
+            { name: 'Video Hero (.mp4) & Pilih dari Media', desc: 'Ganti video latar layanan langsung dari Media Library atau upload file baru.' },
+            { name: 'Paragraf Penawaran & Sync Logo Mitra', desc: 'Atur teks penawaran atas serta centang sinkronisasi logo mitra bila ingin sama dengan Beranda.' },
+            { name: 'Simpan Draft / Simpan & Tayang', desc: 'Bisa disimpan sebagai Konsep (Draft) lebih dulu sebelum dirilis ke publik.' },
+          ],
+          tip: 'Di bawah bagian ini terdapat editor daftar Sub-Layanan & Target Hasil.',
+        },
+        {
+          minRole: 'editor',
+          page: firstSvcHref,
+          selector: '#svc-subs-root',
+          kicker: 'Di Dalam Editor Layanan',
+          title: 'Daftar Sub-Layanan & Target Hasil yang Dikejar',
+          desc: 'Kelola setiap kartu sub-layanan (misal Audit Toko, Setup Ads, Produksi Konten) dan poin target hasil terukur yang tampil di halaman layanan.',
+          parts: [
+            { name: 'Daftar Sub-Layanan (#svc-subs-root)', desc: 'Edit nama sub-layanan, deskripsi, studi kasus terkait, & gambar pendukung.' },
+            { name: 'Target Hasil (#svc-out-root)', desc: 'Ubah judul & penjelasan poin hasil nyata yang diharapkan klien.' },
+          ],
+          tip: 'Klik "Simpan & Tayang" di kanan atas setelah selesai memperbarui sub-layanan.',
+        },
+        {
+          minRole: 'editor',
+          page: '/pages',
+          selector: '.wp-menu__item[href="/pages"]',
+          kicker: 'Menu 7 · Semua Halaman',
+          title: 'Semua Halaman Website (30+ Halaman)',
+          desc: 'Daftar seluruh halaman statis website (Beranda, Tentang, Hubungi Kami, Layanan, Harga/Paket, hingga halaman Legal).',
+          parts: [
+            { name: 'Filter Kategori & Status (#cat-tabs)', desc: 'Kelompokkan daftar berdasarkan Beranda, Layanan, Portofolio, Berita, Perusahaan, atau Legal.' },
+            { name: '+ Buat Halaman Baru (#btn-open-new)', desc: 'Menambah halaman landing atau halaman informasi baru secara cepat.' },
+            { name: 'Visual Studio Layar Ganda', desc: 'Klik halaman mana saja untuk membukanya di editor layar ganda (kiri edit, kanan preview).' },
+          ],
+          tip: 'Anda juga dapat langsung mengubah status Tayang/Draft halaman di tabel tanpa membuka editor.',
+        },
+        {
+          minRole: 'editor',
+          page: '/pages',
+          selector: '#cat-tabs',
+          kicker: 'Di Dalam Semua Halaman',
+          title: 'Filter Kategori, Pencarian & + Halaman Baru',
+          desc: 'Gunakan tab kategori dan kolom pencarian untuk cepat menemukan URL halaman yang ingin diubah, atau klik tombol "+ Halaman Baru" di kanan atas.',
+          parts: [
+            { name: 'Pencarian & Filter Status', desc: 'Cari berdasarkan slug (/tentang, /layanan) atau judul halaman.' },
+            { name: 'Aksi Ubah Status Cepat', desc: 'Pindah status Tayang ↔ Konsep (Draft) langsung dari baris tabel.' },
+          ],
+          tip: 'Sekarang mari kita buka Visual Studio Layar Ganda pada halaman Beranda (/pages/index)!',
+        },
+        {
+          minRole: 'editor',
+          page: firstPageHref,
+          tab: 'blocks',
+          selector: '.tabs',
+          kicker: 'Editor Halaman (Visual Studio)',
+          title: '5 Tab Editor Halaman & Kontrol Status Draft/Tayang',
+          desc: 'Halaman editor Visual Studio memiliki 5 tab lengkap di panel kiri serta tampilan preview interaktif website asli di sisi kanan ("Layar Ganda").',
+          parts: [
+            { name: 'Status Halaman & Catatan Revisi', desc: 'Gunakan "Simpan Draft" (#btn-save-draft) jika perubahan belum siap tayang ke publik.' },
+            { name: 'Tombol Layar Ganda (#btn-toggle-split)', desc: 'Tampilkan atau sembunyikan layar preview sebelah kanan sesuai ukuran layar Anda.' },
+            { name: '5 Tab Editor Lengkap', desc: 'Teks Halaman, Gambar & Video, Tampilan di Google (SEO), Kode Lanjutan, & Riwayat Simpan.' },
+          ],
+          tip: 'Klik Lanjut untuk melihat isi tab editor ini satu per satu.',
+        },
+        {
+          minRole: 'editor',
+          page: firstPageHref,
+          tab: 'blocks',
+          selector: '#sec-pills',
+          kicker: 'Editor Halaman · Tab 1',
+          title: 'Tab 1: Teks Halaman (Per Bagian & Sorot Preview)',
+          desc: 'Seluruh teks halaman dikelompokkan rapi per bagian (Hero, Layanan, Keunggulan, dll.) sehingga Anda tidak takut salah edit struktur halaman.',
+          parts: [
+            { name: 'Cari Blok & Pill Bagian (#sec-pills)', desc: 'Saring teks berdasarkan nama seksi halaman agar langsung fokus ke area yang mau diubah.' },
+            { name: 'Toolbar Format & Token Brand', desc: 'Sisipkan format Tebal, Miring, aksen Baila, Link, atau token otomatis seperti %%wa%% & %%brand%%.' },
+            { name: 'Tombol Sorot ↗', desc: 'Menyorot langsung posisi teks tersebut di panel preview website di sebelah kanan.' },
+          ],
+          tip: 'Anda juga bisa langsung mengklik teks di panel preview kanan untuk melompat ke blok editornya!',
+        },
+        {
+          minRole: 'editor',
+          page: firstPageHref,
+          tab: 'media',
+          selector: '[data-panel="media"]',
+          kicker: 'Editor Halaman · Tab 2',
+          title: 'Tab 2: Gambar & Video Halaman',
+          desc: 'Menampilkan seluruh gambar dan video yang terpasang pada halaman ini. Anda dapat menggantinya cukup dengan memilih file dari Media Library atau upload baru.',
+          parts: [
+            { name: 'Daftar Aset Media Halaman', desc: 'Menampilkan pratinjau tiap gambar/video, teks alt SEO, dan path filenya.' },
+            { name: 'Pilih dari Media / Upload', desc: 'Mengganti visual tanpa harus menyentuh kode HTML sama sekali.' },
+          ],
+          tip: 'Selalu isi deskripsi singkat (Alt Text) pada gambar penting agar ramah SEO Google.',
+        },
+        {
+          minRole: 'editor',
+          page: firstPageHref,
+          tab: 'seo',
+          selector: '[data-panel="seo"]',
+          kicker: 'Editor Halaman · Tab 3',
+          title: 'Tab 3: Tampilan di Google (SEO & OG Image)',
+          desc: 'Atur bagaimana halaman ini tampil di hasil pencarian Google dan saat tautannya dibagikan ke WhatsApp, Instagram, atau LinkedIn.',
+          parts: [
+            { name: 'Pratinjau Google (SERP Preview)', desc: 'Melihat simulasi tampilan judul (#seo-title) & deskripsi halaman di Google secara real-time.' },
+            { name: 'Canonical, Robots & OG Image', desc: 'Pengaturan lanjutan indeks mesin pencari dan gambar thumbnail saat link dibagikan.' },
+          ],
+          tip: 'Jaga panjang Meta Title sekitar 50–60 karakter dan deskripsi 120–155 karakter.',
+        },
+        {
+          minRole: 'editor',
+          page: firstPageHref,
+          tab: 'revisions',
+          selector: '[data-panel="revisions"]',
+          kicker: 'Editor Halaman · Tab 4 & 5',
+          title: 'Tab Kode Lanjutan & Tab Riwayat Simpan (20 Versi)',
+          desc: 'Tab 4 (Kode Lanjutan) memberi akses ke HTML mentah bila diperlukan tim teknis, sedangkan Tab 5 (Riwayat Simpan) menyimpan cadangan otomatis setiap kali halaman disimpan.',
+          parts: [
+            { name: 'Riwayat Simpan (20 Versi Terakhir)', desc: 'Mencatat jam simpan, nama pengubah, & catatan revisi secara otomatis.' },
+            { name: 'Pulihkan Versi Lama', desc: 'Jika terjadi kesalahan pengeditan, Anda dapat mengembalikan isi halaman sebelumnya dengan sekali klik.' },
+          ],
+          tip: 'Gunakan kolom "Catatan revisi (opsional)" sebelum menyimpan agar tim mudah melacak perubahan.',
+        },
+        {
+          minRole: 'all',
+          page: '/media',
+          selector: '.wp-menu__item[href="/media"]',
+          kicker: 'Menu 8 · Media Library',
+          title: 'Gudang Foto, Logo & Video (Media Library)',
+          desc: 'Semua gambar (JPG, PNG, WebP, AVIF, SVG, GIF) dan video (MP4, WebM hingga 25 MB) tersimpan terpusat di sini dan bisa dipilih dari seluruh editor.',
+          parts: [
+            { name: 'Dropzone Upload Massal (#dropzone)', desc: 'Tarik & lepaskan banyak file sekaligus dari komputer ke area unggah.' },
+            { name: 'Pencarian & Filter Sumber', desc: 'Pisahkan antara file Hasil Upload tim dan Aset Bawaan Tema.' },
+            { name: 'Grid Kartu & Lightbox', desc: 'Klik foto/video untuk pratinjau ukuran penuh atau klik "Salin Path" siap pakai.' },
+          ],
+          tip: 'Klik Lanjut untuk menyorot area upload & filter pencarian media di halaman ini.',
+        },
+        {
+          minRole: 'all',
+          page: '/media',
+          selector: '#dropzone',
+          kicker: 'Di Dalam Media Library',
+          title: 'Area Upload Massal & Pengelola File',
+          desc: 'Unggah aset foto/video sekali saja di sini, lalu pilih ulang di Artikel, Hero Beranda, Layanan, Testimoni, maupun Visual Studio tanpa perlu mengunggah berulang.',
+          parts: [
+            { name: 'Multi-file Drag & Drop', desc: 'Mendukung unggah banyak file secara bersamaan hingga 25 MB/file.' },
+            { name: 'Filter & Salin Path (#media-search)', desc: 'Cari nama file dan salin alamat URL/path file dalam satu klik.' },
+          ],
+          tip: 'Gunakan format gambar WebP atau JPG yang sudah dikompres agar kecepatan loading situs tetap tinggi.',
+        },
+        {
+          minRole: 'editor',
+          page: '/leads',
+          selector: '.wp-menu__item[href="/leads"]',
+          kicker: 'Menu 9 · Kotak Masuk Leads',
+          title: 'CRM Ringkas & Manajemen Prospek Klien',
+          desc: 'Semua pesan dari formulir Kontak / Bedah Brand di website otomatis masuk ke sini agar tidak ada calon klien yang terlewat.',
+          parts: [
+            { name: 'Tab Filter Status (#lead-tabs)', desc: 'Kelompokkan prospek: Baru, Sudah Dihubungi, Closing, atau Arsip.' },
+            { name: 'Tombol Balas WA ↗ & Catatan Tim', desc: 'Langsung buka chat WhatsApp dengan template pesan pembuka dan tulis catatan follow-up.' },
+            { name: '+ Catat Lead Manual & Ekspor CSV', desc: 'Masukkan prospek dari DM/WA/Telepon serta ekspor data ke Excel/CSV.' },
+          ],
+          tip: 'Klik Lanjut untuk melihat tombol filter dan input manual leads di dalam halaman ini.',
+        },
+        {
+          minRole: 'editor',
+          page: '/leads',
+          selector: '#lead-tabs',
+          kicker: 'Di Dalam Kotak Masuk Leads',
+          title: 'Filter Prospek, Follow-Up WhatsApp & Ekspor Laporan',
+          desc: 'Periksa tab "Baru" setiap hari, hubungi calon klien lewat tombol Balas WA ↗, ubah statusnya menjadi Sudah Dihubungi/Closing, dan unduh CSV untuk rapat bulanan.',
+          parts: [
+            { name: 'Pencarian (#lead-search)', desc: 'Cari calon klien berdasarkan nama, brand, nomor HP, atau catatan.' },
+            { name: 'Tombol + Catat Lead Manual', desc: 'Menambah data calon klien yang masuk di luar formulir website.' },
+          ],
+          tip: 'Setiap lead dari formulir web otomatis memicu event konversi Meta CAPI & TikTok bila token dipasang.',
+        },
+        {
+          minRole: 'editor',
+          page: '/analytics',
+          selector: '.wp-menu__item[href="/analytics"]',
+          kicker: 'Menu 10 · Analitik & Pixel',
+          title: 'Laporan Trafik Pengunjung & Pixel Iklan',
+          desc: 'Memantau performa kunjungan website secara real-time sekaligus menghubungkan akun Google Analytics 4, Meta Pixel, TikTok Pixel, Clarity, Google Ads, & GTM.',
+          parts: [
+            { name: 'Status 6 Platform & Modal Pixel', desc: 'Pantau status integrasi aktif dan buka popup "Hubungkan Akun & Pixel".' },
+            { name: 'Grafik Harian (#an-chart)', desc: 'Tren kunjungan vs klik WhatsApp & CTA dalam pilihan 7, 30, atau 90 hari.' },
+            { name: 'Halaman Populer, Sumber & Perangkat', desc: 'URL teramai, asal trafik UTM/Google/Sosmed, & log pengunjung terakhir.' },
+          ],
+          tip: 'Mari sorot tombol pengaturan Pixel & grafik kunjungannya di dalam halaman Analitik.',
+        },
+        {
+          minRole: 'editor',
+          page: '/analytics',
+          selector: '#btn-open-connect',
+          kicker: 'Di Dalam Analitik & Pixel',
+          title: 'Koneksi 6 Platform Pixel & Grafik Trafik Harian',
+          desc: 'Klik "Hubungkan Akun & Pixel" untuk menempel ID GA4, Meta Pixel, TikTok Pixel, Clarity, Google Ads, GTM, hingga Access Token CAPI tanpa menyentuh kode.',
+          parts: [
+            { name: 'Server-side CAPI & GA4 API', desc: 'Mendukung Access Token Meta/TikTok dan Service Account JSON GA4.' },
+            { name: 'Grafik & Alat Uji Data', desc: 'Pantau grafik #an-chart atau gunakan tombol simulasi data di bagian bawah untuk menguji tampilan grafik.' },
+          ],
+          tip: 'Periksa juga tabel Halaman Populer di bawah grafik untuk melihat layanan apa yang paling dicari pengunjung.',
+        },
+        {
+          minRole: 'editor',
+          page: '/home-hero',
+          selector: '.wp-menu__item[href="/home-hero"]',
+          kicker: 'Menu 11 · Hero & Angka Beranda',
+          title: 'Editor Aman Bagian Paling Atas Beranda',
+          desc: 'Mengubah bagian Hero halaman utama (judul besar, kata script .baila, video showreel, & 4 angka pencapaian) tanpa risiko merusak animasi huruf atau layout.',
+          parts: [
+            { name: 'Judul Utama & Pratinjau (#hh-preview-line)', desc: 'Melihat langsung kombinasi kata biasa dan huruf script saat mengetik.' },
+            { name: 'Video Showreel Desktop & Mobile', desc: 'Mengganti gambar poster dan file .mp4 kartu tengah hero.' },
+            { name: 'Bagian 01: Tentang & 4 Angka Statistik', desc: 'Mengedit teks pengantar tentang HCM, 4 kartu statistik, & tag fokus.' },
+          ],
+          tip: 'Klik Lanjut untuk menyorot bagian pratinjau judul dan video showreel di halaman ini.',
+        },
+        {
+          minRole: 'editor',
+          page: '/home-hero',
+          selector: '#hh-preview-line',
+          kicker: 'Di Dalam Hero & Angka Beranda',
+          title: 'Pratinjau Judul, Video Showreel & 4 Angka Statistik',
+          desc: 'Periksa tampilan baris kata hero pada kotak Pratinjau ini sebelum menyimpan, lalu gulir ke bawah untuk memperbarui Video Showreel dan 4 Angka Statistik.',
+          parts: [
+            { name: 'Poster & Video .mp4 (#hh-poster / #hh-vdesk)', desc: 'Upload video baru (#hh-upload-media) atau pilih dari Media Library.' },
+            { name: '4 Angka Statistik (#stats-root)', desc: 'Sesuaikan angka pencapaian (misal +500 Brand, +90 Talenta) dan keterangannya.' },
+          ],
+          tip: 'Tekan tombol Simpan (#btn-save-hero / Ctrl+S) agar perubahan segera tersimpan.',
+        },
+        {
+          minRole: 'editor',
+          page: '/structured',
+          selector: '.wp-menu__item[href="/structured"]',
+          kicker: 'Menu 12 · Testimoni, FAQ, Tim & Logo',
+          title: 'Kelola Elemen Berulang Beranda & Tentang Kami',
+          desc: 'Semua blok yang jumlah itemnya bisa bertambah atau berkurang (testimoni, daftar pertanyaan FAQ, kartu tim, & marquee logo klien) diatur rapi dalam 4 tab.',
+          parts: [
+            { name: 'Tab 1: Testimoni Klien', desc: 'Kutipan ulasan, nama, jabatan/brand, & foto profil klien.' },
+            { name: 'Tab 2: FAQ Halaman', desc: 'Daftar tanya-jawab per halaman yang otomatis sinkron dengan Schema FAQPage Google.' },
+            { name: 'Tab 3 & 4: Kartu Tim HCM & Logo Mitra', desc: 'Daftar profil tim di halaman /tentang dan marquee logo partner.' },
+          ],
+          tip: 'Klik Lanjut untuk menyaksikan keempat tab dibuka secara berurutan.',
+        },
+        {
+          minRole: 'editor',
+          page: '/structured',
+          tab: 'testimonials',
+          selector: '#btn-add-testi',
+          kicker: 'Di Dalam Structured · Tab 1',
+          title: 'Tab 1: Daftar Testimoni Klien',
+          desc: 'Tambahkan ulasan baru klien lewat "+ Tambah Testimoni", pilih foto profil dari Media Library, ubah urutan tampilnya, lalu klik tombol simpan biru di tab ini.',
+          parts: [
+            { name: 'Tambah & Urutkan Item', desc: 'Gunakan tombol urutan naik-turun agar testimoni terkuat tampil paling awal.' },
+          ],
+          tip: 'Jangan lupa tekan "Simpan Testimoni" setiap kali selesai menambah atau mengubah item.',
+        },
+        {
+          minRole: 'editor',
+          page: '/structured',
+          tab: 'faqs',
+          selector: '#faq-page-select',
+          kicker: 'Di Dalam Structured · Tab 2',
+          title: 'Tab 2: FAQ per Halaman (Sinkron SEO Google)',
+          desc: 'Pilih dulu target halamannya melalui dropdown "Pilih Halaman" di sini, lalu tambahkan daftar pertanyaan dan jawaban yang sesuai dengan halaman tersebut.',
+          parts: [
+            { name: 'Dropdown Halaman Target (#faq-page-select)', desc: 'Mengatur FAQ secara terpisah untuk Beranda, masing-masing Layanan, atau halaman lain.' },
+            { name: 'Schema FAQPage Otomatis', desc: 'Pertanyaan & jawaban yang disimpan otomatis terbaca rapi oleh Google Search.' },
+          ],
+          tip: 'Klik "Simpan FAQ" sebelum berpindah ke halaman dropdown yang lain.',
+        },
+        {
+          minRole: 'editor',
+          page: '/structured',
+          tab: 'team',
+          selector: '#team-root',
+          kicker: 'Di Dalam Structured · Tab 3',
+          title: 'Tab 3: Kartu Tim HCM (/tentang)',
+          desc: 'Mengelola foto, nama, jabatan, dan deskripsi anggota tim Han Creative yang tampil di halaman Tentang Kami (/tentang).',
+          parts: [
+            { name: 'Foto & Jabatan Anggota Tim', desc: 'Ambil foto dari Media Library atau unggah foto baru agar tidak lagi memakai foto contoh.' },
+          ],
+          tip: 'Gunakan foto berlatar rapi dengan rasio seragam.',
+        },
+        {
+          minRole: 'editor',
+          page: '/structured',
+          tab: 'logos',
+          selector: '#logos-root',
+          kicker: 'Di Dalam Structured · Tab 4',
+          title: 'Tab 4: Logo Mitra / Brand Klien',
+          desc: 'Mengatur daftar gambar logo partner dan klien yang berjalan otomatis pada pita logo (marquee) di Beranda serta dapat disinkronkan ke halaman Layanan.',
+          parts: [
+            { name: 'Tambah Logo & Teks Alt (#btn-add-logo)', desc: 'Pilih gambar logo transparan (PNG/SVG/WebP) langsung dari Media Library.' },
+          ],
+          tip: 'Gunakan logo dengan latar transparan agar menyatu rapi dengan desain website.',
+        },
+        {
+          minRole: 'editor',
+          page: '/navigation',
+          selector: '.wp-menu__item[href="/navigation"]',
+          kicker: 'Menu 13 · Menu, CTA & Footer',
+          title: 'Navigasi Global Website (Header, CTA & Footer)',
+          desc: 'Semua perubahan menu atas (Header), banner ajakan sebelum footer (Closing CTA), dan tautan kaki halaman (Footer) diatur di 3 tab pada halaman ini.',
+          parts: [
+            { name: 'Tab 1: Menu Header & Submenu', desc: 'Tombol CTA pojok kanan atas website, menu Berita, & isi submenu Layanan/Portofolio/Tentang.' },
+            { name: 'Tab 2: CTA Penutup', desc: 'Judul besar & tombol ajakan yang tampil sebelum footer di setiap halaman.' },
+            { name: 'Tab 3: Footer & Keluarga HAN', desc: '3 kartu Keluarga HAN, kolom link perusahaan, area layanan, legal, & info studio.' },
+          ],
+          tip: 'Klik Lanjut untuk membuka ketiga tab tersebut satu per satu.',
+        },
+        {
+          minRole: 'editor',
+          page: '/navigation',
+          tab: 'header',
+          selector: '#cta-label',
+          kicker: 'Di Dalam Navigasi · Tab 1',
+          title: 'Tab 1: Menu Header & Submenu',
+          desc: 'Atur teks & link tujuan Tombol CTA Header utama serta daftar halaman yang muncul di dropdown menu Layanan, Portofolio, & Tentang.',
+          parts: [
+            { name: 'Tombol CTA Header (#cta-label / #cta-href)', desc: 'Biasanya mengarah ke /bedah-brand, /kontak, atau WhatsApp.' },
+            { name: 'Grup Submenu (#nav-groups-root)', desc: 'Tambah, hapus, atau perbaiki link item di menu navigasi atas.' },
+          ],
+          tip: 'Pastikan setiap URL tujuan diawali tanda "/" (contoh: /layanan).',
+        },
+        {
+          minRole: 'editor',
+          page: '/navigation',
+          tab: 'closing',
+          selector: '#cl-t0',
+          kicker: 'Di Dalam Navigasi · Tab 2',
+          title: 'Tab 2: CTA Penutup (Banner Ajakan Bawah)',
+          desc: 'Mengubah teks headline besar 4 bagian (#cl-t0..t3) dan deskripsi pada banner penutup yang muncul di bagian bawah sebelum footer website.',
+          parts: [
+            { name: '4 Penggalan Kalimat Utama & Subteks', desc: 'Menjaga efek tipografi besar khas website utama tetap konsisten.' },
+          ],
+          tip: 'Gunakan kalimat ajakan konsultasi yang singkat dan kuat.',
+        },
+        {
+          minRole: 'editor',
+          page: '/navigation',
+          tab: 'footer',
+          selector: '#fg-label',
+          kicker: 'Di Dalam Navigasi · Tab 3',
+          title: 'Tab 3: Footer & Kartu Keluarga HAN',
+          desc: 'Kelola 3 kartu unit bisnis Keluarga HAN, tautan kolom perusahaan, jangkauan area layanan, informasi kontak studio, serta tautan kebijakan legal.',
+          parts: [
+            { name: 'Kartu Keluarga HAN (#footer-group-root)', desc: 'Mengatur nama & link 3 entitas/divisi di bawah HAN.' },
+            { name: 'Kolom Perusahaan, Legal & Studio', desc: 'Menambah link baru atau memperbarui alamat/area cakupan studio.' },
+          ],
+          tip: 'Klik tombol "Simpan Semua Navigasi" di kanan atas setelah selesai.',
+        },
+        {
+          minRole: 'admin',
+          page: '/users',
+          selector: '.wp-menu__item[href="/users"]',
+          kicker: 'Menu 14 · Pengguna & Role',
+          title: 'Manajemen Akun Tim & Pembagian Hak Akses',
+          desc: 'Halaman khusus Administrator untuk menambah anggota tim baru, mengubah peran (Role), atau mengganti kata sandi akun tim.',
+          parts: [
+            { name: 'Panduan 3 Role', desc: 'Administrator (penuh), Editor (kelola semua konten & leads), & Penulis (tulis artikel & upload media).' },
+            { name: 'Daftar Akun & Tambah Baru', desc: 'Melihat daftar pengguna aktif dan tombol "+ Tambah Akun Pengguna".' },
+          ],
+          tip: 'Klik Lanjut untuk menyorot tombol tambah akun & tabel pengguna.',
+        },
+        {
+          minRole: 'admin',
+          page: '/users',
+          selector: '#btn-open-new-user',
+          kicker: 'Di Dalam Pengguna & Role',
+          title: 'Tambah Akun Baru, Ubah Role & Reset Password',
+          desc: 'Klik tombol "+ Tambah Akun Pengguna" di kanan atas untuk membuat akun tim baru, atau gunakan tombol "Ubah Role / Password" di tiap baris tabel.',
+          parts: [
+            { name: 'Role Penulis untuk Staf Konten', desc: 'Menjaga pengaturan sensitif (Pixel, Brand, API) tetap aman.' },
+            { name: 'Proteksi Admin Terakhir', desc: 'Sistem mencegah penghapusan akun Administrator terakhir secara tidak sengaja.' },
+          ],
+          tip: 'Password pribadi Anda sendiri dapat diubah cepat lewat nama Anda di pojok kanan atas.',
+        },
+        {
+          minRole: 'system',
+          page: '/plugins',
+          selector: '.wp-menu__item[href="/plugins"]',
+          kicker: 'Menu 15 · Plugin & Fitur Web',
+          title: 'Fitur Tambahan Tanpa Sentuh Kode (4 Tab)',
+          desc: 'Menyediakan fitur pemasaran dan pemeliharaan penting seperti Promo Bar atas, Tombol WhatsApp Melayang, Redirect URL, Backup JSON, & Mode Perawatan.',
+          parts: [
+            { name: 'Tab 1: Pelacakan & Pixel Iklan', desc: 'ID Pixel + kode kustom <head>/<body>.' },
+            { name: 'Tab 2: Banner Promo & Tombol WA', desc: 'Promo bar pengumuman & tombol WhatsApp melayang pojok kanan bawah.' },
+            { name: 'Tab 3 & 4: Pengalihan URL & Backup', desc: 'Redirect bebas 404, ekspor/pulihkan JSON, & Mode Perawatan.' },
+          ],
+          tip: 'Mari kita buka dan tinjau keempat tab Plugin ini satu per satu.',
+        },
+        {
+          minRole: 'system',
+          page: '/plugins',
+          tab: 'tracking',
+          selector: '#tr-ga4',
+          kicker: 'Di Dalam Plugin · Tab 1',
+          title: 'Tab 1: Pelacakan, Pixel Iklan & Script Kustom',
+          desc: 'Selain lewat menu Analitik, seluruh ID pelacakan (GA4, Meta, TikTok, Clarity, Ads, Search Console) serta script <head> atau <body> juga tersentral di tab ini.',
+          parts: [
+            { name: 'Script <head> & <body> (#tr-head / #tr-body)', desc: 'Tempat aman menempelkan script verifikasi atau widget pihak ketiga.' },
+          ],
+          tip: 'Hati-hati menempelkan HTML/JavaScript custom — pastikan tag penutupnya lengkap.',
+        },
+        {
+          minRole: 'system',
+          page: '/plugins',
+          tab: 'widgets',
+          selector: '#pb-en',
+          kicker: 'Di Dalam Plugin · Tab 2',
+          title: 'Tab 2: Banner Promo Atas & Tombol WhatsApp Melayang',
+          desc: 'Aktifkan bilah pengumuman promo di bagian paling atas website (Promo Bar) dan tombol WhatsApp melayang lengkap dengan pesan sapaan otomatis.',
+          parts: [
+            { name: 'Promo Bar (#pb-en, #pb-text, #pb-bg)', desc: 'Teks promosi, label & link tombol, serta warna latar belakang banner.' },
+            { name: 'Tombol WA Melayang (#wa-en, #wa-pre)', desc: 'Mengaktifkan tombol WA di pojok kanan bawah seluruh halaman web.' },
+          ],
+          tip: 'Nomor WhatsApp yang dipakai otomatis mengambil dari Pengaturan Brand (%%wa%%).',
+        },
+        {
+          minRole: 'system',
+          page: '/plugins',
+          tab: 'redirects',
+          selector: '#btn-add-redir',
+          kicker: 'Di Dalam Plugin · Tab 3',
+          title: 'Tab 3: Pengalihan URL (Redirects 301/302)',
+          desc: 'Jika Anda mengganti alamat halaman lama atau punya link promosi pendek (misal /promo → /bedah-brand), tambahkan di sini agar pengunjung tidak bertemu halaman 404.',
+          parts: [
+            { name: 'Sumber URL → Tujuan URL', desc: 'Mendukung rute internal website maupun URL eksternal.' },
+          ],
+          tip: 'Klik "+ Tambah Redirect" untuk membuat aturan pengalihan baru.',
+        },
+        {
+          minRole: 'system',
+          page: '/plugins',
+          tab: 'backup',
+          selector: '#mt-en',
+          kicker: 'Di Dalam Plugin · Tab 4',
+          title: 'Tab 4: Backup Database & Mode Perawatan',
+          desc: 'Unduh seluruh isi database CMS menjadi 1 file cadangan .json secara berkala, pulihkan dari file backup, atau aktifkan halaman Mode Perawatan saat situs sedang diperbaiki.',
+          parts: [
+            { name: 'Backup & Pulihkan JSON (#bk-restore)', desc: 'Cadangan aman seluruh halaman, artikel, pengaturan, & leads.' },
+            { name: 'Mode Perawatan (#mt-en)', desc: 'Jika aktif, Beranda Admin otomatis memunculkan pengingat merah agar tidak lupa dimatikan.' },
+          ],
+          tip: 'Selalu klik "Simpan Semua Plugin" di kanan atas setelah mengubah pengaturan tab mana pun.',
+        },
+        {
+          minRole: 'system',
+          page: '/settings',
+          selector: '.wp-menu__item[href="/settings"]',
+          kicker: 'Menu 16 · Pengaturan Brand',
+          title: 'Identitas Brand & Token Kontak Global (%%...%%)',
+          desc: 'Pusat pengaturan nomor WhatsApp, email resmi, nama brand, warna tema web, & Schema Organisasi Google yang otomatis berlaku serentak di seluruh halaman.',
+          parts: [
+            { name: 'Token Kontak Global (#s-name, #s-wa)', desc: 'Mengubah %%wa%% atau %%email%% di sini langsung mengganti seluruh tombol kontak web.' },
+            { name: 'Schema JSON-LD Organisasi (#s-org)', desc: 'Data perusahaan resmi untuk pencarian Google dengan tombol Rapikan Format JSON.' },
+          ],
+          tip: 'Klik Lanjut untuk menyorot kolom data kontak global & editor JSON-LD-nya.',
+        },
+        {
+          minRole: 'system',
+          page: '/settings',
+          selector: '#s-name',
+          kicker: 'Di Dalam Pengaturan Brand',
+          title: 'Form Token Global & Editor Schema JSON-LD',
+          desc: 'Isi nomor WhatsApp dengan format awalan 628xxx (tanpa tanda +), cek URL Instagram/TikTok resmi, lalu rapikan JSON Organisasi jika diubah.',
+          parts: [
+            { name: 'Warna Utama Web & GTM ID', desc: 'Pemilih warna tema serta kolom ID Google Tag Manager global.' },
+            { name: 'Tombol Rapikan Format JSON (#btn-fmt-org)', desc: 'Memvalidasi dan merapikan indentasi Schema Organisasi sebelum disimpan.' },
+          ],
+          tip: 'Selalu tekan "Simpan Pengaturan Brand" setelah melakukan pembaruan.',
+        },
+        {
+          minRole: 'system',
+          page: '/integrations',
+          selector: '.wp-menu__item[href="/integrations"]',
+          kicker: 'Menu 17 · API & Webhook',
+          title: 'Penghubung CMS ke Website Utama (API & Deploy)',
+          desc: 'Berisi dokumentasi alamat REST API untuk website frontend, URL Webhook untuk tombol "Tayangkan ke Web", dan pengelolaan API Keys.',
+          parts: [
+            { name: 'Endpoint Headless REST API', desc: 'Daftar endpoint JSON untuk halaman, artikel, navigasi, dan pengaturan.' },
+            { name: 'Build & Deploy Webhook (#webhook-form)', desc: 'URL pemicu build ulang Coolify/CI saat tombol pink Tayangkan ke Web ditekan.' },
+            { name: 'API Keys (#btn-new-key)', desc: 'Kunci akses opsional X-API-Key untuk sistem eksternal yang membaca data Draft.' },
+          ],
+          tip: 'Mari sorot form konfigurasi Webhook & API Keys di halaman ini.',
+        },
+        {
+          minRole: 'system',
+          page: '/integrations',
+          selector: '#webhook-form',
+          kicker: 'Di Dalam API & Webhook',
+          title: 'Build Webhook Coolify & Pengelolaan API Keys',
+          desc: 'Tempel Build Webhook URL dari panel hosting ke kotak ini agar tim non-teknis cukup menekan "Tayangkan ke Web" di bar atas untuk men-deploy pembaruan konten.',
+          parts: [
+            { name: 'Build & Deploy Webhook', desc: 'Sekali terpasang, seluruh proses deploy situs utama berjalan otomatis.' },
+            { name: 'API Keys (X-API-Key)', desc: 'Dapat dibuat atau dicabut kapan saja bila ada integrasi eksternal baru.' },
+          ],
+          tip: 'Sekarang mari lihat 3 tombol penting di bar paling atas (Topbar) untuk mengakhiri tur!',
+        },
+        {
+          minRole: 'all',
+          page: null,
+          selector: '#btn-open-cmd',
+          kicker: 'Topbar · Navigasi Kilat',
+          title: 'Pencarian Cepat Dari Mana Saja (Ctrl+K)',
+          desc: 'Setelah mengenal semua menu tadi, Anda bisa menekan Ctrl+K (atau klik tombol ini) dari halaman mana pun untuk melompat langsung ke menu/halaman tujuan.',
+          parts: [
+            { name: 'Ketik Kata Kunci → Enter', desc: 'Mendukung pencarian nama menu, judul halaman, hingga judul artikel.' },
+          ],
+          tip: 'Jauh lebih cepat daripada menggulir daftar menu samping.',
+        },
+        {
+          minRole: 'editor',
+          page: null,
+          selector: '#btn-publish-global',
+          kicker: 'Topbar · Publikasi',
+          title: 'Tombol Terbitkan ("Tayangkan ke Web")',
+          desc: 'Setelah selesai mengedit beberapa halaman/artikel/pengaturan dengan status Tayang, klik tombol pink ini untuk memicu deploy terbaru website utama.',
+          parts: [
+            { name: 'Aman untuk Draft', desc: 'Konten berstatus "Konsep (Draft)" tidak ikut tayang saat tombol ini diklik.' },
+          ],
+          tip: 'Anda tidak perlu menekan tombol ini setiap mengedit 1 kata — cukup sekali setelah semua editan siap rilis.',
+        },
+        {
+          minRole: 'all',
+          page: null,
+          selector: '#btn-open-profile',
+          kicker: 'Topbar · Selesai',
+          title: 'Profil Akun Saya & Penutup Tur',
+          desc: 'Klik nama Anda di pojok kanan atas kapan saja untuk mengganti nama tampilan atau password pribadi akun Anda. Selamat — seluruh menu & bagian di CMS sudah selesai Anda jelajahi!',
+          parts: [
+            { name: 'Ubah Nama & Password Sendiri', desc: 'Disarankan segera mengganti password bawaan dengan password pribadi Anda.' },
+            { name: 'Butuh Bantuan Lagi?', desc: 'Buka "Panduan & Tur" (/guide) atau klik "▶ Mulai Tur Panduan" di Beranda kapan saja.' },
+          ],
+          tip: 'Klik "Selesai ✓" untuk menutup tur ini dan mulai mengelola website Anda.',
+        },
+      ];
+
+      function canAccessStep(step) {
+        const mr = step.minRole || 'all';
+        if (mr === 'all') return true;
+        if (mr === 'editor') return !!isEditor;
+        if (mr === 'admin') return !!isAdmin;
+        if (mr === 'system') return !!isSystemAdmin;
+        return true;
+      }
+
+      const activeSteps = RAW_STEPS.filter(canAccessStep);
+
+      const backdrop = document.getElementById('tour-backdrop');
+      const spotlight = document.getElementById('tour-spotlight');
+      const card = document.getElementById('tour-card');
+      const elKicker = document.getElementById('tour-kicker');
+      const elStep = document.getElementById('tour-step');
+      const elTitle = document.getElementById('tour-title');
+      const elDesc = document.getElementById('tour-desc');
+      const elPartsWrap = document.getElementById('tour-parts-wrap');
+      const elPartsList = document.getElementById('tour-parts-list');
+      const elTip = document.getElementById('tour-tip');
+      const btnPrev = document.getElementById('tour-prev');
+      const btnNext = document.getElementById('tour-next');
+      const btnClose = document.getElementById('tour-close');
+      const btnSkipMenu = document.getElementById('tour-skip-menu');
+
+      let idx = 0;
+      let isOpen = false;
+
+      function saveTourState(active, stepIndex) {
+        try {
+          if (active) sessionStorage.setItem(TOUR_KEY, JSON.stringify({ active: true, idx: stepIndex }));
+          else sessionStorage.removeItem(TOUR_KEY);
+        } catch {}
+      }
+
+      function readTourState() {
+        try {
+          const raw = sessionStorage.getItem(TOUR_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function isVisible(el) {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && (r.width > 0 || r.height > 0);
+      }
+
+      function findNextMenuIndex(fromIdx) {
+        const curPage = activeSteps[fromIdx]?.page;
+        for (let i = fromIdx + 1; i < activeSteps.length; i++) {
+          if (activeSteps[i].page !== curPage) return i;
+        }
+        return -1;
+      }
+
+      function positionTour() {
+        if (!isOpen || !activeSteps.length) return;
+        const step = activeSteps[idx];
+        const target = step.selector ? document.querySelector(step.selector) : null;
+
+        if (target && isVisible(target)) {
+          backdrop.classList.remove('is-dimmed');
+          const r = target.getBoundingClientRect();
+          const pad = 6;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const spotTop = Math.max(4, r.top - pad);
+          const spotLeft = Math.max(4, r.left - pad);
+          const spotW = Math.min(r.width + pad * 2, vw - spotLeft - 4);
+          const spotH = Math.min(r.height + pad * 2, vh - spotTop - 4);
+
+          spotlight.style.top = spotTop + 'px';
+          spotlight.style.left = spotLeft + 'px';
+          spotlight.style.width = Math.max(24, spotW) + 'px';
+          spotlight.style.height = Math.max(24, spotH) + 'px';
+          spotlight.classList.add('is-open');
+
+          const cw = card.offsetWidth || 420;
+          const ch = Math.min(card.offsetHeight || 300, vh - 24);
+          let left, top;
+
+          if (r.right + 18 + cw <= vw - 12 && r.width < vw * 0.45) {
+            left = r.right + 18;
+            top = Math.min(Math.max(12, r.top - 10), vh - ch - 12);
+          } else if (r.bottom + 14 + ch <= vh - 12) {
+            left = Math.min(Math.max(12, r.left), vw - cw - 12);
+            top = r.bottom + 14;
+          } else if (r.top - 14 - ch >= 12) {
+            left = Math.min(Math.max(12, r.left), vw - cw - 12);
+            top = r.top - 14 - ch;
+          } else {
+            left = vw - cw - 16;
+            top = vh - ch - 16;
+          }
+          card.style.left = Math.max(12, left) + 'px';
+          card.style.top = Math.max(12, top) + 'px';
+          card.style.transform = 'none';
+        } else {
+          spotlight.classList.remove('is-open');
+          backdrop.classList.add('is-dimmed');
+          card.style.left = '50%';
+          card.style.top = '50%';
+          card.style.transform = 'translate(-50%, -50%)';
+        }
+      }
+
+      function renderCurrentStep() {
+        const step = activeSteps[idx];
+        if (!step) return;
+
+        if (step.page && location.pathname !== step.page) {
+          saveTourState(true, idx);
+          btnNext.disabled = true;
+          btnPrev.disabled = true;
+          btnNext.textContent = 'Membuka menu...';
+          location.href = step.page;
+          return;
+        }
+
+        if (step.tab) {
+          const tabBtn = document.querySelector(`.tab[data-tab="${step.tab}"], [data-tab="${step.tab}"]`);
+          if (tabBtn && !tabBtn.classList.contains('is-active')) {
+            tabBtn.click();
+          }
+        }
+
+        saveTourState(true, idx);
+
+        const target = step.selector ? document.querySelector(step.selector) : null;
+        if (target) {
+          target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+        }
+
+        elKicker.textContent = step.kicker;
+        elStep.textContent = `Langkah ${idx + 1} / ${activeSteps.length}`;
+        elTitle.textContent = step.title;
+        elDesc.textContent = step.desc;
+
+        if (Array.isArray(step.parts) && step.parts.length > 0 && elPartsWrap && elPartsList) {
+          elPartsList.innerHTML = '';
+          for (const p of step.parts) {
+            const li = document.createElement('li');
+            const strong = document.createElement('strong');
+            strong.textContent = p.name + ': ';
+            const span = document.createElement('span');
+            span.textContent = p.desc;
+            li.appendChild(strong);
+            li.appendChild(span);
+            elPartsList.appendChild(li);
+          }
+          elPartsWrap.style.display = 'block';
+        } else if (elPartsWrap) {
+          elPartsWrap.style.display = 'none';
+        }
+
+        elTip.innerHTML = '<strong>Tips:</strong> ' + step.tip;
+        btnPrev.disabled = idx === 0;
+        btnNext.disabled = false;
+
+        const nextStep = activeSteps[idx + 1];
+        if (idx === activeSteps.length - 1) {
+          btnNext.textContent = 'Selesai ✓';
+        } else if (nextStep && nextStep.page && nextStep.page !== location.pathname) {
+          btnNext.textContent = 'Buka Menu Berikutnya →';
+        } else {
+          btnNext.textContent = 'Lanjut →';
+        }
+
+        const nextMenuIdx = findNextMenuIndex(idx);
+        if (btnSkipMenu) {
+          if (nextMenuIdx !== -1 && nextMenuIdx > idx + 1) {
+            btnSkipMenu.style.display = 'inline-flex';
+          } else {
+            btnSkipMenu.style.display = 'none';
+          }
+        }
+
+        backdrop.classList.add('is-open');
+        card.classList.add('is-open');
+        requestAnimationFrame(() => {
+          positionTour();
+          setTimeout(positionTour, 220);
+        });
+      }
+
+      function closeTour() {
+        isOpen = false;
+        saveTourState(false, 0);
+        backdrop?.classList.remove('is-open', 'is-dimmed');
+        spotlight?.classList.remove('is-open');
+        card?.classList.remove('is-open');
+      }
+
+      window.startCmsTour = function (startIndex) {
+        if (!activeSteps.length) return;
+        idx = Math.max(0, Math.min(Number(startIndex) || 0, activeSteps.length - 1));
+        isOpen = true;
+        renderCurrentStep();
+      };
+
+      btnPrev?.addEventListener('click', () => {
+        if (idx > 0) {
+          idx--;
+          renderCurrentStep();
+        }
+      });
+      btnNext?.addEventListener('click', () => {
+        if (idx < activeSteps.length - 1) {
+          idx++;
+          renderCurrentStep();
+        } else {
+          closeTour();
+          window.showToast?.('Tur panduan lengkap selesai! Klik "Panduan & Tur" kapan saja bila butuh bantuan.');
+        }
+      });
+      btnSkipMenu?.addEventListener('click', () => {
+        const nextMenuIdx = findNextMenuIndex(idx);
+        if (nextMenuIdx !== -1) {
+          idx = nextMenuIdx;
+          renderCurrentStep();
+        }
+      });
+      btnClose?.addEventListener('click', closeTour);
+      backdrop?.addEventListener('click', closeTour);
+      window.addEventListener('resize', () => { if (isOpen) positionTour(); });
+      window.addEventListener('scroll', () => { if (isOpen) positionTour(); }, true);
+      document.addEventListener('keydown', (e) => {
+        if (!isOpen) return;
+        if (e.key === 'Escape') closeTour();
+        else if (e.key === 'ArrowRight') btnNext?.click();
+        else if (e.key === 'ArrowLeft' && idx > 0) btnPrev?.click();
+      });
+
+      const params = new URLSearchParams(location.search);
+      const saved = readTourState();
+      if (params.get('tour') === '1') {
+        params.delete('tour');
+        const nextUrl = location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash;
+        history.replaceState(null, '', nextUrl);
+        setTimeout(() => window.startCmsTour(0), 220);
+      } else if (saved && saved.active && typeof saved.idx === 'number') {
+        setTimeout(() => window.startCmsTour(saved.idx), 160);
+      }
+    })();
   </script>
 </body>
 </html>
